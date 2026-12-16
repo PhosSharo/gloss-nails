@@ -99,5 +99,9 @@
         </main>
 
         @include('storefront.partials.product-detail')
+
+        @if ($settings->chatbot_enabled)
+            <x-chatbot-widget :brand-name="$settings->brand_name" :chat-url="url('/chat')" />
+        @endif
     </div>
 </x-layouts.storefront>

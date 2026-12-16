@@ -93,6 +93,113 @@ function bindHeaderScroll() {
 }
 
 document.addEventListener('alpine:init', () => {
+    Alpine.store('glossUi', {
+        productDetailOpen: false,
+    });
+
+    Alpine.data('glossChatbot', (config = {}) => ({
+        chatUrl: config.chatUrl ?? '/chat',
+        brand: config.brand ?? 'Gloss Nails',
+        open: false,
+        draft: '',
+        typing: false,
+        messages: [
+            {
+                role: 'assistant',
+                content:
+                    'Halo! Saya asisten Gloss Nails. Bisa bantu ukuran, rekomendasi desain, atau cara order.',
+            },
+        ],
+        chips: ['Cara ukur kuku?', 'Rekomendasi best seller', 'Cara order'],
+
+        openPanel() {
+            this.open = true;
+            if (window.innerWidth < 768) {
+                document.body.classList.add('overflow-hidden');
+            }
+            this.$nextTick(() => this.$refs.input?.focus());
+        },
+
+        close() {
+            this.open = false;
+            document.body.classList.remove('overflow-hidden');
+        },
+
+        historyForApi() {
+            return this.messages
+                .filter((message) => message.role === 'user' || message.role === 'assistant')
+                .slice(-8);
+        },
+
+        async send(preset = null) {
+            const text = (preset ?? this.draft).trim();
+            if (!text || this.typing) {
+                return;
+            }
+
+            this.messages.push({ role: 'user', content: text });
+            this.draft = '';
+            this.typing = true;
+            this.scrollToEnd();
+
+            try {
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                const response = await fetch(this.chatUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': token ?? '',
+                    },
+                    body: JSON.stringify({
+                        message: text,
+                        history: this.historyForApi().slice(0, -1),
+                    }),
+                });
+
+                const data = await response.json();
+                const reply = data.reply ?? 'Maaf, balasan belum tersedia saat ini.';
+                this.messages.push({ role: 'assistant', content: reply });
+            } catch {
+                this.messages.push({
+                    role: 'assistant',
+                    content:
+                        'Koneksi terputus. Coba lagi sebentar, atau hubungi tim kami lewat WhatsApp.',
+                });
+            } finally {
+                this.typing = false;
+                this.scrollToEnd();
+            }
+        },
+
+        scrollToEnd() {
+            this.$nextTick(() => {
+                const el = this.$refs.scroll;
+                if (el) {
+                    el.scrollTop = el.scrollHeight;
+                }
+            });
+        },
+
+        linkify(text) {
+            const escape = (value) =>
+                value
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+
+            let safe = escape(String(text ?? ''));
+            safe = safe.replace(/\n/g, '<br />');
+            safe = safe.replace(
+                /(https?:\/\/[^\s<]+)/g,
+                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-cta-deep underline underline-offset-2">$1</a>',
+            );
+
+            return safe;
+        },
+    }));
+
     Alpine.data('glossStorefront', (config = {}) => ({
         products: config.products ?? [],
         whatsapp: config.whatsapp ?? '',
@@ -218,12 +325,14 @@ document.addEventListener('alpine:init', () => {
             this.detailSize = 'M';
             this.detailImage = 0;
             this.detailOpen = true;
+            Alpine.store('glossUi').productDetailOpen = true;
             document.body.classList.add('overflow-hidden');
         },
 
         closeDetail() {
             this.detailOpen = false;
             this.detailProduct = null;
+            Alpine.store('glossUi').productDetailOpen = false;
             document.body.classList.remove('overflow-hidden');
         },
 
