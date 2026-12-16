@@ -19,7 +19,7 @@ class SiteSettingSeeder extends Seeder
                 'tiktok_url' => 'https://www.tiktok.com/@glossnails',
                 'hero_title' => 'Press-On Cantik, Pasang Cepat',
                 'hero_subtitle' => 'Koleksi kuku press-on premium handmade. Pilih desain, checkout di Shopee atau chat WhatsApp — tanpa antre salon.',
-                'hero_image' => 'hero/gloss-hero.webp',
+                'hero_image' => 'images/storefront/hero/hero-main.webp',
                 'chatbot_enabled' => true,
                 'ai_provider' => 'openai',
                 'ai_model' => 'gpt-4o-mini',

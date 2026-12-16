@@ -2,8 +2,349 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Cormorant Garamond', ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+
+    --color-canvas: #f9f4ef;
+    --color-canvas-warm: #f3ebe4;
+    --color-ink: #352b33;
+    --color-ink-muted: #6d5f6a;
+    --color-line: #e8dde3;
+    --color-blush: #f6e8ec;
+    --color-lavender: #ece6f3;
+    --color-butter: #faf3e7;
+    --color-cta: #e26884;
+    --color-cta-deep: #c4546f;
+    --color-glass: rgba(255, 252, 250, 0.72);
+    --color-surface: #fffcfa;
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background-color: var(--color-canvas);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    :focus {
+        outline: none;
+    }
+
+    :focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--color-cta) 65%, white);
+        outline-offset: 3px;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer utilities {
+    .tabular-price {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .hide-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+
+    .hide-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .glass-header {
+        background: var(--color-glass);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    .glass-header-scrolled {
+        box-shadow: 0 8px 32px rgba(53, 43, 51, 0.06);
+        border-color: color-mix(in srgb, var(--color-line) 80%, transparent);
+    }
+
+    .editorial-card {
+        background: linear-gradient(
+            165deg,
+            color-mix(in srgb, var(--color-surface) 94%, white) 0%,
+            color-mix(in srgb, var(--color-blush) 35%, var(--color-surface)) 100%
+        );
+    }
+
+    .product-card-sheen {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .product-card-sheen::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            125deg,
+            transparent 42%,
+            rgba(255, 255, 255, 0.45) 50%,
+            transparent 58%
+        );
+        transform: translateX(-120%);
+        transition: transform 0.7s var(--ease-out);
+        pointer-events: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .product-card-sheen:hover::after {
+            transform: translateX(120%);
+        }
+
+        .product-card-sheen:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 40px rgba(53, 43, 51, 0.1);
+        }
+    }
+
+    .product-card-sheen {
+        transition:
+            transform 0.28s var(--ease-out),
+            box-shadow 0.28s var(--ease-out);
+    }
+
+    .hero-gloss-sweep {
+        background: linear-gradient(
+            105deg,
+            transparent 38%,
+            rgba(255, 255, 255, 0.55) 50%,
+            transparent 62%
+        );
+        animation: gloss-sweep 4.5s var(--ease-out) 0.6s infinite;
+    }
+
+    @keyframes gloss-sweep {
+        0%,
+        72% {
+            transform: translateX(-30%) skewX(-8deg);
+            opacity: 0;
+        }
+        78% {
+            opacity: 1;
+        }
+        100% {
+            transform: translateX(130%) skewX(-8deg);
+            opacity: 0;
+        }
+    }
+
+    .hero-enter {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+        animation: hero-rise 0.75s var(--ease-editorial) forwards;
+    }
+
+    .hero-enter-delay-1 {
+        animation-delay: 0.08s;
+    }
+
+    .hero-enter-delay-2 {
+        animation-delay: 0.16s;
+    }
+
+    .hero-enter-delay-3 {
+        animation-delay: 0.24s;
+    }
+
+    .hero-enter-delay-4 {
+        animation-delay: 0.32s;
+    }
+
+    @keyframes hero-rise {
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .reveal-section {
+        opacity: 0;
+        transform: translateY(12px);
+        transition:
+            opacity 0.55s var(--ease-editorial),
+            transform 0.55s var(--ease-editorial);
+    }
+
+    .reveal-section.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .reveal-child {
+        opacity: 0;
+        transform: translateY(10px);
+        transition:
+            opacity 0.45s var(--ease-editorial),
+            transform 0.45s var(--ease-editorial);
+        transition-delay: var(--reveal-delay, 0ms);
+    }
+
+    .reveal-section.is-visible .reveal-child {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .sheet-enter {
+        transition:
+            transform 0.38s var(--ease-drawer),
+            opacity 0.28s var(--ease-out);
+    }
+
+    .backdrop-enter {
+        transition:
+            opacity 0.28s var(--ease-out),
+            backdrop-filter 0.28s var(--ease-out);
+    }
+
+    .catalog-grid {
+        transition: opacity 0.22s var(--ease-out);
+    }
+
+    .nail-finger {
+        transform-origin: center bottom;
+        transition: transform 0.32s var(--ease-editorial);
+    }
+
+    .press-tactile {
+        transition: transform 0.14s var(--ease-out);
+    }
+
+    .press-tactile:active {
+        transform: scale(0.97);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hero-enter,
+        .reveal-section,
+        .reveal-child {
+            opacity: 1;
+            transform: none;
+            animation: none;
+            transition: none;
+        }
+
+        .hero-gloss-sweep {
+            animation: none;
+            opacity: 0;
+        }
+    }
+
+    .category-card {
+        width: min(42vw, 11.5rem);
+    }
+
+    @media (min-width: 768px) {
+        .category-card {
+            width: 11.75rem;
+        }
+    }
+
+    .category-card-frame {
+        display: block;
+        position: relative;
+        aspect-ratio: 1 / 1;
+        overflow: hidden;
+        border-radius: 1.35rem;
+        border: 1px solid color-mix(in srgb, var(--color-line) 88%, white);
+        background: var(--color-surface);
+        box-shadow: 0 10px 28px rgba(53, 43, 51, 0.07);
+        transition:
+            transform 0.3s var(--ease-editorial),
+            box-shadow 0.3s var(--ease-editorial);
+    }
+
+    .category-card-gloss {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.42) 0%,
+            transparent 42%,
+            transparent 58%,
+            rgba(255, 255, 255, 0.2) 100%
+        );
+        opacity: 0.75;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .category-card:hover .category-card-frame {
+            transform: translateY(-4px);
+            box-shadow: 0 18px 36px rgba(53, 43, 51, 0.11);
+        }
+    }
+
+    .promo-band {
+        min-height: 13.5rem;
+        background: linear-gradient(
+            120deg,
+            color-mix(in srgb, var(--color-blush) 70%, white),
+            color-mix(in srgb, var(--color-butter) 75%, white)
+        );
+    }
+
+    .promo-band-veil {
+        background: linear-gradient(
+            95deg,
+            rgba(255, 252, 250, 0.94) 0%,
+            rgba(255, 252, 250, 0.78) 42%,
+            rgba(255, 252, 250, 0.22) 100%
+        );
+    }
+
+    .detail-gallery-photo {
+        animation: detail-photo-in 0.34s var(--ease-editorial) both;
+    }
+
+    @keyframes detail-photo-in {
+        from {
+            opacity: 0.35;
+            transform: scale(1.02);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .detail-gallery-photo {
+            animation: none;
+        }
+    }
 }

@@ -1,0 +1,57 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\SiteSetting;
+use App\Support\Storefront\StorefrontProductMapper;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class StorefrontTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_storefront_index_lists_available_products_and_open_graph_meta(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $settings = SiteSetting::current();
+        $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
+
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Rose Milk Nude', false);
+        $response->assertSee('property="og:title"', false);
+        $response->assertSee('property="og:description"', false);
+        $response->assertSee('property="og:image"', false);
+        $response->assertSee(e($settings->brand_name), false);
+        $response->assertSee(e($settings->hero_subtitle), false);
+
+        if ($heroImageUrl !== null) {
+            $response->assertSee(e($heroImageUrl), false);
+        }
+
+        $category = Category::query()->firstOrFail();
+
+        Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Unavailable Secret Product XYZ',
+            'slug' => 'unavailable-secret-product-xyz',
+            'description' => 'Should not appear on storefront.',
+            'price' => 50000,
+            'discount_price' => null,
+            'images' => ['products/hidden.webp'],
+            'badge' => null,
+            'shopee_url' => null,
+            'tiktok_url' => null,
+            'is_featured' => false,
+            'is_available' => false,
+        ]);
+
+        $this->get('/')->assertDontSee('Unavailable Secret Product XYZ', false);
+    }
+}
