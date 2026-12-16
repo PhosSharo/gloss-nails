@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Cache;
 
 class SiteSetting extends Model
 {
+    private const CACHE_KEY = 'site_settings.id';
+
     protected $fillable = [
         'brand_name',
         'whatsapp_number',
@@ -33,7 +35,11 @@ class SiteSetting extends Model
 
     protected static function booted(): void
     {
-        $forget = fn () => Cache::forget('site_settings');
+        $forget = function (): void {
+            Cache::forget(self::CACHE_KEY);
+            // Legacy: full model was cached under this key (can unserialize as __PHP_Incomplete_Class).
+            Cache::forget('site_settings');
+        };
 
         static::saved($forget);
         static::deleted($forget);
@@ -41,11 +47,29 @@ class SiteSetting extends Model
 
     public static function current(): self
     {
-        return Cache::rememberForever('site_settings', function () {
-            return static::query()->firstOrCreate(
+        $id = Cache::rememberForever(self::CACHE_KEY, function (): int {
+            return (int) static::query()->firstOrCreate(
                 ['id' => 1],
                 ['brand_name' => 'Gloss Nails'],
-            );
+            )->getKey();
         });
+
+        $record = static::query()->find($id);
+
+        if ($record instanceof self) {
+            return $record;
+        }
+
+        Cache::forget(self::CACHE_KEY);
+        Cache::forget('site_settings');
+
+        $record = static::query()->firstOrCreate(
+            ['id' => 1],
+            ['brand_name' => 'Gloss Nails'],
+        );
+
+        Cache::forever(self::CACHE_KEY, (int) $record->getKey());
+
+        return $record;
     }
 }
