@@ -47,11 +47,31 @@ final class StorefrontProductMapper
             'images' => $images,
             'discount_percent' => self::discountPercent($product->price, $product->discount_price),
             'is_featured' => (bool) $product->is_featured,
+            'description_teaser' => self::descriptionTeaser($product->description),
         ];
+    }
+
+    public static function descriptionTeaser(?string $description): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', (string) $description) ?? '');
+
+        if ($text === '') {
+            return 'Finish premium, pas untuk gaya harian.';
+        }
+
+        if (mb_strlen($text) <= 72) {
+            return $text;
+        }
+
+        return mb_substr($text, 0, 69).'…';
     }
 
     public static function heroUrl(?string $storagePath): string
     {
+        if (StorefrontAssets::isLegacyHero($storagePath)) {
+            $storagePath = null;
+        }
+
         if ($storagePath && StorefrontAssets::isPublicPath($storagePath)) {
             return asset($storagePath);
         }

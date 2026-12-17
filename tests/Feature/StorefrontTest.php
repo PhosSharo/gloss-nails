@@ -25,6 +25,8 @@ class StorefrontTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Rose Milk Nude', false);
+        $response->assertSee('Pilihan favorit harian.', false);
+        $response->assertDontSee('HANDMADE PREMIUM', false);
         $response->assertSee('property="og:title"', false);
         $response->assertSee('property="og:description"', false);
         $response->assertSee('property="og:image"', false);
@@ -53,5 +55,30 @@ class StorefrontTest extends TestCase
         ]);
 
         $this->get('/')->assertDontSee('Unavailable Secret Product XYZ', false);
+    }
+
+    public function test_katalog_page_lists_active_products(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $response = $this->get('/katalog');
+
+        $response->assertOk();
+        $response->assertSee('Semua koleksi press-on', false);
+        $response->assertSee('Rose Milk Nude', false);
+        $response->assertSee('French Tips', false);
+    }
+
+    public function test_katalog_category_query_returns_ok_and_filters_products_in_markup(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $category = Category::query()->where('slug', 'french-tips')->firstOrFail();
+
+        $response = $this->get('/katalog?kategori='.$category->slug);
+
+        $response->assertOk();
+        $response->assertSee('French Tips', false);
+        $response->assertSee(e($category->slug), false);
     }
 }

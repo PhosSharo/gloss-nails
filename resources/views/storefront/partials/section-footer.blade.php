@@ -21,7 +21,7 @@
                 </a>
             @endif
             <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex items-center gap-2 rounded-full border border-cta/30 bg-cta px-4 py-2 text-sm font-semibold text-white">
-                <x-icons.whatsapp class="h-4 w-4" /> WhatsApp
+                <x-icons.whatsapp class="gn-icon--sm" width="14" height="14" /> WhatsApp
             </a>
         </div>
     </div>

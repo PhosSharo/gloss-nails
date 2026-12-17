@@ -6,9 +6,25 @@ final class StorefrontAssets
 {
     private const BASE = 'images/storefront';
 
+    private const LEGACY_HERO = self::BASE.'/hero/hero-main.webp';
+
     public static function hero(): string
     {
-        return asset(self::BASE.'/hero/hero-main.webp');
+        return asset(self::BASE.'/hero/hero-left.webp');
+    }
+
+    public static function secondaryHero(): string
+    {
+        return asset(self::BASE.'/hero/hero-right-bottom.webp');
+    }
+
+    /**
+     * The bundled placeholder that shipped before the editorial overhaul does not
+     * count as an admin override, so the storefront keeps using the portrait.
+     */
+    public static function isLegacyHero(?string $path): bool
+    {
+        return $path === self::LEGACY_HERO;
     }
 
     public static function promoBanner(): string

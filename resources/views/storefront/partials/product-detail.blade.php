@@ -38,16 +38,16 @@
                     </template>
 
                     <button type="button" class="press-tactile absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/90 text-ink backdrop-blur" @click="closeDetail()" aria-label="Tutup">
-                        <x-icons.close class="h-4 w-4" />
+                        <x-icons.close class="gn-icon--sm" width="14" height="14" />
                     </button>
 
                     <template x-if="detailImages.length > 1">
                         <div class="pointer-events-none absolute inset-y-0 left-0 right-0 hidden items-center justify-between px-2 md:flex">
                             <button type="button" class="press-tactile pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/90 text-ink backdrop-blur" @click="prevImage()" aria-label="Gambar sebelumnya">
-                                <x-icons.chevron class="h-4 w-4 -scale-x-100" />
+                                <x-icons.chevron class="gn-icon--sm -scale-x-100" width="14" height="14" />
                             </button>
                             <button type="button" class="press-tactile pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/90 text-ink backdrop-blur" @click="nextImage()" aria-label="Gambar berikutnya">
-                                <x-icons.chevron class="h-4 w-4" />
+                                <x-icons.chevron class="gn-icon--sm" width="14" height="14" />
                             </button>
                         </div>
                     </template>
@@ -114,7 +114,7 @@
                         </template>
                     </div>
                     <a :href="detailWaUrl" target="_blank" rel="noopener noreferrer" class="press-tactile mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-line px-4 py-3 text-sm font-semibold text-ink">
-                        <x-icons.whatsapp class="h-4 w-4 text-[#4caf8f]" /> Pesan via WhatsApp
+                        <x-icons.whatsapp class="gn-icon--sm text-[#4caf8f]" width="14" height="14" /> Pesan via WhatsApp
                     </a>
                 </div>
             </div>

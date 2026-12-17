@@ -1,5 +1,5 @@
-@props(['class' => 'w-5 h-5'])
-
-<svg {{ $attributes->merge(['class' => $class]) }} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="m5 12 14-7-7 14v-5.5L5 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+@props(['class' => ''])
+<svg {{ $attributes->merge(['class' => trim('gn-icon '.($class ?? ''))]) }} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+    <path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" />
+    <path d="M20.7 3.3 9.34 14.66" />
 </svg>

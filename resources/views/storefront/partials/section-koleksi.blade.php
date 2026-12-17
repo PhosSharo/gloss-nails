@@ -1,0 +1,37 @@
+<section id="koleksi" class="koleksi-section section-koleksi reveal-section scroll-mt-28" aria-labelledby="koleksi-judul">
+    <div class="koleksi-section__head">
+        <div class="koleksi-section__titles">
+            <p class="koleksi-section__eyebrow">Koleksi pilihan <span aria-hidden="true">/ 02</span></p>
+            <h2 class="koleksi-section__heading" id="koleksi-judul">Pilihan favorit harian.</h2>
+        </div>
+        <div class="koleksi-section__controls">
+            <p class="koleksi-section__indicator tabular-price" x-text="koleksiIndicator" aria-live="polite"></p>
+            <div class="koleksi-section__arrows">
+                <button type="button" class="koleksi-arrow" @click="scrollKoleksi(-1)" :disabled="koleksiAtStart" aria-label="Produk sebelumnya">
+                    <x-icons.chevron class="gn-icon" direction="left" />
+                </button>
+                <button type="button" class="koleksi-arrow" @click="scrollKoleksi(1)" :disabled="koleksiAtEnd" aria-label="Produk berikutnya">
+                    <x-icons.chevron class="gn-icon" direction="right" />
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <ul class="sr-only" aria-hidden="true">
+        @foreach ($curatedJson as $product)
+            <li>{{ $product['name'] }}</li>
+        @endforeach
+    </ul>
+
+    <div
+        class="koleksi-rail koleksi-rail--landing hide-scrollbar"
+        x-ref="koleksiTrack"
+        @scroll.passive="syncKoleksiIndicator()"
+    >
+        <template x-for="(product, idx) in curatedProducts" :key="product.id">
+            <div class="koleksi-rail__slide" :style="`--slide-index: ${idx}`">
+                @include('storefront.partials.koleksi-card')
+            </div>
+        </template>
+    </div>
+</section>

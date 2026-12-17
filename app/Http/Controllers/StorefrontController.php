@@ -15,13 +15,41 @@ class StorefrontController extends Controller
     {
         $settings = SiteSetting::current();
 
+        $products = Product::query()
+            ->where('is_available', true)
+            ->with('category')
+            ->orderBy('name')
+            ->get();
+
+        $curatedProducts = Product::query()
+            ->where('is_available', true)
+            ->with('category')
+            ->orderByDesc('is_featured')
+            ->orderBy('name')
+            ->limit(6)
+            ->get();
+
+        $productsJson = StorefrontProductMapper::collectionToJsonArray($products);
+        $curatedJson = StorefrontProductMapper::collectionToJsonArray($curatedProducts);
+        $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
+        $lookbookUrls = StorefrontAssets::lookbook();
+
+        return view('storefront.index', compact(
+            'settings',
+            'products',
+            'productsJson',
+            'curatedJson',
+            'heroImageUrl',
+            'lookbookUrls',
+        ));
+    }
+
+    public function catalog(): View
+    {
+        $settings = SiteSetting::current();
+
         $categories = Category::query()
             ->orderBy('sort_order')
-            ->with([
-                'products' => function ($query): void {
-                    $query->where('is_available', true)->orderBy('name');
-                },
-            ])
             ->get();
 
         $products = Product::query()
@@ -32,15 +60,20 @@ class StorefrontController extends Controller
 
         $productsJson = StorefrontProductMapper::collectionToJsonArray($products);
         $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
-        $lookbookUrls = StorefrontAssets::lookbook();
+        $initialCategory = request()->query('kategori', 'all');
+        $categorySlugs = $categories->pluck('slug')->all();
 
-        return view('storefront.index', compact(
+        if ($initialCategory !== 'all' && ! in_array($initialCategory, $categorySlugs, true)) {
+            $initialCategory = 'all';
+        }
+
+        return view('storefront.katalog', compact(
             'settings',
             'categories',
             'products',
             'productsJson',
             'heroImageUrl',
-            'lookbookUrls',
+            'initialCategory',
         ));
     }
 }

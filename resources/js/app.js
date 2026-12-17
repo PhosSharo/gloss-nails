@@ -79,18 +79,6 @@ function bindRevealObserver(root) {
     root.querySelectorAll('.reveal-section').forEach((el) => observer.observe(el));
 }
 
-function bindHeaderScroll() {
-    const header = document.querySelector('[data-store-header]');
-    if (!header) {
-        return;
-    }
-
-    const onScroll = () => {
-        header.classList.toggle('glass-header-scrolled', window.scrollY > 8);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-}
 
 document.addEventListener('alpine:init', () => {
     Alpine.store('glossUi', {
@@ -101,6 +89,7 @@ document.addEventListener('alpine:init', () => {
         chatUrl: config.chatUrl ?? '/chat',
         brand: config.brand ?? 'Gloss Nails',
         open: false,
+        isMobileSheet: false,
         draft: '',
         typing: false,
         messages: [
@@ -123,6 +112,28 @@ document.addEventListener('alpine:init', () => {
         close() {
             this.open = false;
             document.body.classList.remove('overflow-hidden');
+        },
+
+        init() {
+            const syncMobile = () => {
+                this.isMobileSheet = window.innerWidth < 768;
+            };
+            syncMobile();
+            window.addEventListener('resize', syncMobile, { passive: true });
+
+            window.addEventListener('gloss-open-chatbot', () => {
+                if (this.open) {
+                    this.$refs.input?.focus();
+                    return;
+                }
+                this.openPanel();
+            });
+
+            this.$watch('$store.glossUi.productDetailOpen', (isOpen) => {
+                if (isOpen && this.open) {
+                    this.close();
+                }
+            });
         },
 
         historyForApi() {
@@ -202,17 +213,23 @@ document.addEventListener('alpine:init', () => {
 
     Alpine.data('glossStorefront', (config = {}) => ({
         products: config.products ?? [],
+        curatedProducts: config.curatedProducts ?? [],
         whatsapp: config.whatsapp ?? '',
-        heroFeatured: config.heroFeatured ?? [],
-        activeCategory: 'all',
+        activeCategory: config.activeCategory ?? 'all',
+        syncCategoryQuery: config.syncCategoryQuery ?? false,
         sizingActive: 'M',
-        heroPreviewSlug: config.heroFeatured?.[0]?.slug ?? null,
+        navOpen: false,
+        navReturnFocus: null,
+        headerScrolled: false,
         detailOpen: false,
         detailProduct: null,
         detailSize: 'M',
         detailImage: 0,
         detailTouchStartX: null,
         catalogFading: false,
+        koleksiIndex: 0,
+        koleksiAtStart: true,
+        koleksiAtEnd: false,
 
         formatIdr,
         sizeRows,
@@ -247,14 +264,8 @@ document.addEventListener('alpine:init', () => {
             if (this.activeCategory === 'all') {
                 return this.products;
             }
-            return this.products.filter((p) => p.category_slug === this.activeCategory);
-        },
 
-        get heroPreviewProduct() {
-            if (!this.heroPreviewSlug) {
-                return this.products[0] ?? null;
-            }
-            return this.products.find((p) => p.slug === this.heroPreviewSlug) ?? this.products[0] ?? null;
+            return this.products.filter((p) => p.category_slug === this.activeCategory);
         },
 
         get detailImages() {
@@ -292,6 +303,54 @@ document.addEventListener('alpine:init', () => {
             return `-${percent}%`;
         },
 
+        get koleksiIndicator() {
+            const total = this.curatedProducts.length;
+            if (total === 0) {
+                return '00–00';
+            }
+            const current = Math.min(this.koleksiIndex + 1, total);
+            return `${String(current).padStart(2, '0')}–${String(total).padStart(2, '0')}`;
+        },
+
+        scrollKoleksi(direction) {
+            const track = this.$refs.koleksiTrack;
+            if (!track) {
+                return;
+            }
+            const slide = track.querySelector('.koleksi-rail__slide');
+            const styles = window.getComputedStyle(track);
+            const gap = parseFloat(styles.columnGap || styles.gap || '0') || 0;
+            const step = (slide?.offsetWidth ?? track.clientWidth * 0.78) + gap;
+            track.scrollBy({
+                left: direction * step,
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            });
+        },
+
+        syncKoleksiIndicator() {
+            const track = this.$refs.koleksiTrack;
+            if (!track || this.curatedProducts.length === 0) {
+                this.koleksiIndex = 0;
+                this.koleksiAtStart = true;
+                this.koleksiAtEnd = true;
+                return;
+            }
+            const slides = [...track.querySelectorAll('.koleksi-rail__slide')];
+            const scrollLeft = track.scrollLeft;
+            let idx = 0;
+            let minDist = Infinity;
+            for (let i = 0; i < slides.length; i += 1) {
+                const dist = Math.abs(slides[i].offsetLeft - scrollLeft);
+                if (dist < minDist) {
+                    minDist = dist;
+                    idx = i;
+                }
+            }
+            this.koleksiIndex = idx;
+            this.koleksiAtStart = scrollLeft <= 4;
+            this.koleksiAtEnd = scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+        },
+
         jumpToCategory(slug) {
             if (slug !== 'all') {
                 this.setCategory(slug);
@@ -309,15 +368,74 @@ document.addEventListener('alpine:init', () => {
             if (slug === this.activeCategory) {
                 return;
             }
-            if (prefersReducedMotion()) {
+            const apply = () => {
                 this.activeCategory = slug;
+                if (this.syncCategoryQuery) {
+                    const url = new URL(window.location.href);
+                    if (slug === 'all') {
+                        url.searchParams.delete('kategori');
+                    } else {
+                        url.searchParams.set('kategori', slug);
+                    }
+                    window.history.replaceState({}, '', url);
+                }
+            };
+            if (prefersReducedMotion()) {
+                apply();
                 return;
             }
             this.catalogFading = true;
             window.setTimeout(() => {
-                this.activeCategory = slug;
+                apply();
                 this.catalogFading = false;
             }, 140);
+        },
+
+        openNav() {
+            if (this.navOpen) {
+                return;
+            }
+            this.navReturnFocus = document.activeElement;
+            this.navOpen = true;
+            document.body.classList.add('overflow-hidden');
+            this.$nextTick(() => this.$refs.navClose?.focus());
+        },
+
+        trapNavFocus(event) {
+            if (!this.navOpen || event.key !== 'Tab') {
+                return;
+            }
+            const panel = this.$el.querySelector('.nav-drawer');
+            const focusable = panel
+                ? [...panel.querySelectorAll('a[href], button:not([disabled])')].filter(
+                      (el) => el.offsetParent !== null,
+                  )
+                : [];
+            if (focusable.length === 0) {
+                return;
+            }
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        },
+
+        closeNav() {
+            if (!this.navOpen) {
+                return;
+            }
+            this.navOpen = false;
+            document.body.classList.remove('overflow-hidden');
+            const target = this.navReturnFocus;
+            this.navReturnFocus = null;
+            if (target && typeof target.focus === 'function') {
+                target.focus({ preventScroll: true });
+            }
         },
 
         openDetail(product) {
@@ -379,11 +497,16 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             bindRevealObserver(this.$root);
-            bindHeaderScroll();
+            this.$nextTick(() => this.syncKoleksiIndicator());
 
             window.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && this.detailOpen) {
+                if (event.key !== 'Escape') {
+                    return;
+                }
+                if (this.detailOpen) {
                     this.closeDetail();
+                } else if (this.navOpen) {
+                    this.closeNav();
                 }
             });
         },
