@@ -27,11 +27,6 @@ final class StorefrontAssets
         return $path === self::LEGACY_HERO;
     }
 
-    public static function promoBanner(): string
-    {
-        return asset(self::BASE.'/banner/promo-banner.webp');
-    }
-
     public static function category(string $slug): string
     {
         $safe = preg_replace('/[^a-z0-9-]/', '', $slug) ?: 'nude-natural';
@@ -52,19 +47,6 @@ final class StorefrontAssets
             if (is_file(public_path($path))) {
                 $urls[] = asset($path);
             }
-        }
-
-        return $urls;
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function lookbook(): array
-    {
-        $urls = [];
-        for ($i = 1; $i <= 4; $i++) {
-            $urls[] = asset(self::BASE.'/lookbook/lookbook-'.$i.'.webp');
         }
 
         return $urls;

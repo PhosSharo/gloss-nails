@@ -1,29 +1,75 @@
-<footer class="border-t border-line bg-canvas-warm py-10">
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:px-6 md:flex-row md:items-start md:justify-between">
-        <div>
-            <p class="font-serif text-xl text-ink">{{ $settings->brand_name }}</p>
-            <p class="mt-2 max-w-xs text-sm text-ink-muted">Press-on handmade untuk tampilan rapi dalam hitungan menit.</p>
+@php
+    $home = url('/');
+    $onCatalog = request()->routeIs('storefront.catalog');
+    $guideBase = $onCatalog ? $home : '';
+@endphp
+
+<footer class="storefront-footer">
+    <div class="storefront-footer__inner">
+        <div class="storefront-footer__band">
+            <div class="storefront-footer__lockup">
+                <p class="storefront-footer__wordmark">{{ $settings->brand_name }}</p>
+                <span class="storefront-footer__lockup-rule" aria-hidden="true"></span>
+                <div class="storefront-footer__lockup-meta" aria-hidden="true">
+                    <span>Press-on</span>
+                    <span>Studio</span>
+                </div>
+            </div>
+
+            <div class="storefront-footer__statement">
+                <p class="storefront-footer__statement-line">Kuku salon di rumah.</p>
+                <p class="storefront-footer__statement-line">Rapi dalam hitungan menit.</p>
+            </div>
+
+            <nav class="storefront-footer__link-col" aria-label="Navigasi situs">
+                <ul class="storefront-footer__links">
+                    <li><a href="{{ route('storefront.catalog') }}">Katalog</a></li>
+                    <li><a href="{{ $guideBase }}#ukuran">Panduan Ukuran</a></li>
+                    <li><a href="{{ $guideBase }}#ukuran-kit">Isi Kit</a></li>
+                    <li>
+                        @if ($chatbotEnabled ?? false)
+                            <button type="button" class="storefront-footer__link-btn" @click="window.dispatchEvent(new CustomEvent('gloss-open-chatbot'))">
+                                Tanya AI
+                            </button>
+                        @else
+                            <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer">Tanya via WhatsApp</a>
+                        @endif
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="storefront-footer__link-col">
+                <ul class="storefront-footer__links">
+                    @if ($settings->shopee_store_url)
+                        <li>
+                            <a href="{{ $settings->shopee_store_url }}" target="_blank" rel="noopener noreferrer">Shopee</a>
+                        </li>
+                    @endif
+                    @if ($settings->instagram_url)
+                        <li>
+                            <a href="{{ $settings->instagram_url }}" target="_blank" rel="noopener noreferrer">Instagram</a>
+                        </li>
+                    @endif
+                    @if ($settings->tiktok_url)
+                        <li>
+                            <a href="{{ $settings->tiktok_url }}" target="_blank" rel="noopener noreferrer">TikTok</a>
+                        </li>
+                    @endif
+                    <li>
+                        <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    </li>
+                </ul>
+            </div>
         </div>
-        <div class="flex flex-wrap gap-3">
-            @if ($settings->shopee_store_url)
-                <a href="{{ $settings->shopee_store_url }}" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink">
-                    <x-icons.shopee class="h-4 w-4" /> Shopee
-                </a>
-            @endif
-            @if ($settings->instagram_url)
-                <a href="{{ $settings->instagram_url }}" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink">
-                    <x-icons.instagram class="h-4 w-4" /> Instagram
-                </a>
-            @endif
-            @if ($settings->tiktok_url)
-                <a href="{{ $settings->tiktok_url }}" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink">
-                    <x-icons.tiktok class="h-4 w-4" /> TikTok
-                </a>
-            @endif
-            <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex items-center gap-2 rounded-full border border-cta/30 bg-cta px-4 py-2 text-sm font-semibold text-white">
-                <x-icons.whatsapp class="gn-icon--sm" width="14" height="14" /> WhatsApp
-            </a>
+
+        <div class="storefront-footer__rule" role="separator" aria-hidden="true"></div>
+
+        <div class="storefront-footer__micro">
+            <p class="storefront-footer__micro-item">&copy; 2026 {{ $settings->brand_name }}</p>
+            <p class="storefront-footer__micro-item storefront-footer__micro-center">Handmade. Presisi. Siap pakai.</p>
+            <button type="button" class="storefront-footer__micro-item storefront-footer__back-top" @click="scrollToTop()">
+                Kembali ke atas
+            </button>
         </div>
     </div>
-    <p class="mx-auto mt-8 max-w-6xl px-4 text-center text-[11px] text-ink-muted sm:px-6">&copy; {{ date('Y') }} {{ $settings->brand_name }}. Handmade di Indonesia.</p>
 </footer>

@@ -73,7 +73,7 @@
 
     <nav class="nav-drawer__body" aria-label="Navigasi utama">
         @foreach ($navLinks as $link)
-            <a href="{{ $link['href'] }}" class="nav-link" @click="closeNav()">
+            <a href="{{ $link['href'] }}" class="nav-link" @click="closeNav(); onNavGuideLink($event, @js($link['href']))">
                 <span>{{ $link['label'] }}</span>
                 <x-icons.chevron class="gn-icon" direction="right" />
             </a>

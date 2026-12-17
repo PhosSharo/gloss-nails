@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\SiteSetting;
-use App\Support\Storefront\StorefrontAssets;
 use App\Support\Storefront\StorefrontProductMapper;
 use Illuminate\View\View;
 
@@ -32,7 +31,6 @@ class StorefrontController extends Controller
         $productsJson = StorefrontProductMapper::collectionToJsonArray($products);
         $curatedJson = StorefrontProductMapper::collectionToJsonArray($curatedProducts);
         $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
-        $lookbookUrls = StorefrontAssets::lookbook();
 
         return view('storefront.index', compact(
             'settings',
@@ -40,7 +38,6 @@ class StorefrontController extends Controller
             'productsJson',
             'curatedJson',
             'heroImageUrl',
-            'lookbookUrls',
         ));
     }
 

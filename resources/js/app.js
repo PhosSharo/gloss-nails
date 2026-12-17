@@ -1,7 +1,7 @@
 import Alpine from 'alpinejs';
 
 export const NAIL_SIZES = {
-    XS: { thumb: 14, index: 10, middle: 11, ring: 10, pinky: 7 },
+    XS: { thumb: 14, index: 10, middle: 11, ring: 10, pinky: 8 },
     S: { thumb: 15, index: 11, middle: 12, ring: 11, pinky: 8 },
     M: { thumb: 16, index: 12, middle: 13, ring: 12, pinky: 9 },
     L: { thumb: 17, index: 13, middle: 14, ring: 13, pinky: 10 },
@@ -48,14 +48,18 @@ function prefersReducedMotion() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function fingerScale(sizeKey, fingerKey) {
-    const sizeRow = NAIL_SIZES[sizeKey];
-    const baseRow = NAIL_SIZES.M;
-    if (!sizeRow || !baseRow) {
-        return 1;
+function guideTabFromHash() {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (hash === 'ukuran-kit' || hash === 'isi-kit') {
+        return 'kit';
     }
-
-    return sizeRow[fingerKey] / baseRow[fingerKey];
+    if (hash === 'ukuran-pasang') {
+        return 'pasang';
+    }
+    if (hash === 'ukuran') {
+        return 'ukuran';
+    }
+    return null;
 }
 
 function bindRevealObserver(root) {
@@ -218,6 +222,7 @@ document.addEventListener('alpine:init', () => {
         activeCategory: config.activeCategory ?? 'all',
         syncCategoryQuery: config.syncCategoryQuery ?? false,
         sizingActive: 'M',
+        activeTab: 'ukuran',
         navOpen: false,
         navReturnFocus: null,
         headerScrolled: false,
@@ -279,16 +284,71 @@ document.addEventListener('alpine:init', () => {
             return whatsappOrderUrl(this.whatsapp, this.detailProduct.name, this.detailSize);
         },
 
-        sizingFingers() {
-            return FINGER_META.map((finger) => ({
-                ...finger,
-                mm: NAIL_SIZES[this.sizingActive][finger.key],
-                scale: fingerScale(this.sizingActive, finger.key),
-            }));
+        guideMeta() {
+            const map = {
+                ukuran: {
+                    topic: 'Panduan ukuran',
+                    counter: '01 / 03',
+                    caption: '01 / UKURAN PRESISI',
+                },
+                kit: {
+                    topic: 'Isi kit',
+                    counter: '02 / 03',
+                    caption: '02 / 6 ITEM LENGKAP',
+                },
+                pasang: {
+                    topic: 'Cara pasang',
+                    counter: '03 / 03',
+                    caption: '03 / 3 LANGKAH MUDAH',
+                },
+            };
+            return map[this.activeTab] ?? map.ukuran;
         },
 
-        detailFingerScale(fingerKey) {
-            return fingerScale(this.detailSize, fingerKey);
+        setGuideTab(tab) {
+            if (!['ukuran', 'kit', 'pasang'].includes(tab)) {
+                return;
+            }
+            this.activeTab = tab;
+            const hashSlug = tab === 'ukuran' ? 'ukuran' : `ukuran-${tab}`;
+            if (window.location.pathname === '/' || window.location.pathname === '') {
+                const next = `#${hashSlug}`;
+                if (window.location.hash !== next) {
+                    history.replaceState(null, '', next);
+                }
+            }
+            this.$nextTick(() => {
+                document.getElementById('ukuran')?.scrollIntoView({
+                    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                    block: 'start',
+                });
+            });
+        },
+
+        scrollToTop() {
+            window.scrollTo({
+                top: 0,
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            });
+        },
+
+        onNavGuideLink(event, href) {
+            const hash = String(href ?? '').split('#')[1] ?? '';
+            const tabFromHash =
+                hash === 'ukuran-kit' || hash === 'isi-kit'
+                    ? 'kit'
+                    : hash === 'ukuran-pasang'
+                      ? 'pasang'
+                      : hash === 'ukuran'
+                        ? 'ukuran'
+                        : null;
+            if (!tabFromHash) {
+                return;
+            }
+            if (String(href).startsWith('#')) {
+                event.preventDefault();
+                this.setGuideTab(tabFromHash);
+            }
         },
 
         productImage(product) {
@@ -498,6 +558,26 @@ document.addEventListener('alpine:init', () => {
         init() {
             bindRevealObserver(this.$root);
             this.$nextTick(() => this.syncKoleksiIndicator());
+
+            const initialTab = guideTabFromHash();
+            if (initialTab) {
+                this.activeTab = initialTab;
+                this.$nextTick(() => {
+                    if (!window.location.hash) {
+                        return;
+                    }
+                    document.getElementById('ukuran')?.scrollIntoView({
+                        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                        block: 'start',
+                    });
+                });
+            }
+            window.addEventListener('hashchange', () => {
+                const tab = guideTabFromHash();
+                if (tab) {
+                    this.activeTab = tab;
+                }
+            });
 
             window.addEventListener('keydown', (event) => {
                 if (event.key !== 'Escape') {

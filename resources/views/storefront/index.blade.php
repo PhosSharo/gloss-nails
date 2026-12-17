@@ -9,8 +9,8 @@
         ['label' => 'Koleksi', 'href' => '#koleksi'],
         ['label' => 'Katalog', 'href' => route('storefront.catalog')],
         ['label' => 'Panduan Ukuran', 'href' => '#ukuran'],
-        ['label' => 'Isi Kit', 'href' => '#isi-kit'],
-        ['label' => 'Lookbook', 'href' => '#lookbook'],
+        ['label' => 'Isi Kit', 'href' => '#ukuran-kit'],
+        ['label' => 'Cara Pasang', 'href' => '#ukuran-pasang'],
     ];
 @endphp
 
@@ -90,11 +90,11 @@
             @include('storefront.partials.section-editorial-philosophy')
             @include('storefront.partials.section-koleksi', ['curatedJson' => $curated])
             @include('storefront.partials.section-tagline-strip')
-            @include('storefront.partials.section-promo')
-            @include('storefront.partials.section-isi-kit')
-            @include('storefront.partials.section-ukuran')
-            @include('storefront.partials.section-lookbook')
-            @include('storefront.partials.section-footer')
+            @include('storefront.partials.section-studio-guide', ['waGeneral' => $waGeneral])
+            @include('storefront.partials.section-footer', [
+                'waGeneral' => $waGeneral,
+                'chatbotEnabled' => (bool) $settings->chatbot_enabled,
+            ])
         </main>
 
         @include('storefront.partials.product-detail')

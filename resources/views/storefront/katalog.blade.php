@@ -7,7 +7,8 @@
         ['label' => 'Koleksi', 'href' => url('/').'#koleksi'],
         ['label' => 'Katalog', 'href' => route('storefront.catalog')],
         ['label' => 'Panduan Ukuran', 'href' => url('/').'#ukuran'],
-        ['label' => 'Lookbook', 'href' => url('/').'#lookbook'],
+        ['label' => 'Isi Kit', 'href' => url('/').'#ukuran-kit'],
+        ['label' => 'Cara Pasang', 'href' => url('/').'#ukuran-pasang'],
     ];
 @endphp
 
@@ -37,7 +38,10 @@
 
         <main id="main" tabindex="-1" class="katalog-shell">
             @include('storefront.partials.section-catalog')
-            @include('storefront.partials.section-footer')
+            @include('storefront.partials.section-footer', [
+                'waGeneral' => $waGeneral,
+                'chatbotEnabled' => (bool) $settings->chatbot_enabled,
+            ])
         </main>
 
         @include('storefront.partials.product-detail')
