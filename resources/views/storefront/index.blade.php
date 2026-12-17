@@ -5,13 +5,6 @@
     $curated = $curatedJson ?? [];
     $waDigits = preg_replace('/\D/', '', (string) ($settings->whatsapp_number ?? ''));
     $waGeneral = $waDigits ? 'https://wa.me/'.$waDigits.'?text='.urlencode('Halo Gloss Nails, saya mau tanya ukuran dan ketersediaan produk.') : '#';
-    $navLinks = [
-        ['label' => 'Koleksi', 'href' => '#koleksi'],
-        ['label' => 'Katalog', 'href' => route('storefront.catalog')],
-        ['label' => 'Panduan Ukuran', 'href' => '#ukuran'],
-        ['label' => 'Isi Kit', 'href' => '#ukuran-kit'],
-        ['label' => 'Cara Pasang', 'href' => '#ukuran-pasang'],
-    ];
 @endphp
 
 <x-layouts.storefront :settings="$settings" :hero-image-url="$heroImageUrl">
@@ -26,7 +19,9 @@
         class="relative overflow-x-clip"
     >
         @include('storefront.partials.storefront-chrome', [
-            'navLinks' => $navLinks,
+            'navVariant' => 'landing',
+            'categories' => $categories,
+            'totalProducts' => $totalProducts,
             'waGeneral' => $waGeneral,
             'chatbotEnabled' => (bool) $settings->chatbot_enabled,
         ])
@@ -88,7 +83,10 @@
             </section>
 
             @include('storefront.partials.section-editorial-philosophy')
-            @include('storefront.partials.section-koleksi', ['curatedJson' => $curated])
+            @include('storefront.partials.section-koleksi', [
+                'curatedJson' => $curated,
+                'totalProducts' => $totalProducts,
+            ])
             @include('storefront.partials.section-tagline-strip')
             @include('storefront.partials.section-studio-guide', ['waGeneral' => $waGeneral])
             @include('storefront.partials.section-footer', [

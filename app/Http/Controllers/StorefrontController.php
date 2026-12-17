@@ -2,9 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
-use App\Models\Product;
 use App\Models\SiteSetting;
+use App\Support\Storefront\StorefrontCache;
 use App\Support\Storefront\StorefrontProductMapper;
 use Illuminate\View\View;
 
@@ -14,23 +13,14 @@ class StorefrontController extends Controller
     {
         $settings = SiteSetting::current();
 
-        $products = Product::query()
-            ->where('is_available', true)
-            ->with('category')
-            ->orderBy('name')
-            ->get();
-
-        $curatedProducts = Product::query()
-            ->where('is_available', true)
-            ->with('category')
-            ->orderByDesc('is_featured')
-            ->orderBy('name')
-            ->limit(6)
-            ->get();
+        $products = StorefrontCache::catalogProducts();
+        $curatedProducts = StorefrontCache::featuredProducts();
+        $categories = StorefrontCache::categories();
 
         $productsJson = StorefrontProductMapper::collectionToJsonArray($products);
         $curatedJson = StorefrontProductMapper::collectionToJsonArray($curatedProducts);
         $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
+        $totalProducts = $products->count();
 
         return view('storefront.index', compact(
             'settings',
@@ -38,6 +28,8 @@ class StorefrontController extends Controller
             'productsJson',
             'curatedJson',
             'heroImageUrl',
+            'totalProducts',
+            'categories',
         ));
     }
 
@@ -45,15 +37,8 @@ class StorefrontController extends Controller
     {
         $settings = SiteSetting::current();
 
-        $categories = Category::query()
-            ->orderBy('sort_order')
-            ->get();
-
-        $products = Product::query()
-            ->where('is_available', true)
-            ->with('category')
-            ->orderBy('name')
-            ->get();
+        $categories = StorefrontCache::categories();
+        $products = StorefrontCache::catalogProducts();
 
         $productsJson = StorefrontProductMapper::collectionToJsonArray($products);
         $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
@@ -64,6 +49,8 @@ class StorefrontController extends Controller
             $initialCategory = 'all';
         }
 
+        $totalProducts = $products->count();
+
         return view('storefront.katalog', compact(
             'settings',
             'categories',
@@ -71,6 +58,7 @@ class StorefrontController extends Controller
             'productsJson',
             'heroImageUrl',
             'initialCategory',
+            'totalProducts',
         ));
     }
 }

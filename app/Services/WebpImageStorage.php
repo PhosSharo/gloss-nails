@@ -2,19 +2,19 @@
 
 namespace App\Services;
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Format;
 use Intervention\Image\Laravel\Facades\Image;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class WebpImageStorage
 {
-    public function store(TemporaryUploadedFile $file, string $directory): string
+    public function store(UploadedFile $file, string $directory): string
     {
-        $disk = config('filament.default_filesystem_disk', config('filesystems.default'));
+        $disk = config('filesystems.default');
 
-        $encoded = Image::read($file->getRealPath())
+        $encoded = Image::decodePath($file->getRealPath())
             ->scaleDown(width: 1600)
             ->encodeUsingFormat(Format::WEBP, quality: 82);
 

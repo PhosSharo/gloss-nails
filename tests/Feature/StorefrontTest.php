@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\SiteSetting;
+use App\Support\Storefront\StorefrontCache;
 use App\Support\Storefront\StorefrontProductMapper;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class StorefrontTest extends TestCase
@@ -80,5 +82,25 @@ class StorefrontTest extends TestCase
         $response->assertOk();
         $response->assertSee('French Tips', false);
         $response->assertSee(e($category->slug), false);
+    }
+
+    public function test_storefront_cache_invalidates_when_product_changes(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->get('/')->assertOk()->assertSee('Rose Milk Nude', false);
+
+        foreach (StorefrontCache::keys() as $key) {
+            $this->assertTrue(Cache::has($key), "Expected warm cache key [{$key}]");
+        }
+
+        $product = Product::query()->where('slug', 'rose-milk-nude')->firstOrFail();
+        $product->update(['name' => 'Rose Milk Nude Renamed']);
+
+        foreach (StorefrontCache::keys() as $key) {
+            $this->assertFalse(Cache::has($key), "Expected cache key [{$key}] cleared after product update");
+        }
+
+        $this->get('/')->assertOk()->assertSee('Rose Milk Nude Renamed', false);
     }
 }

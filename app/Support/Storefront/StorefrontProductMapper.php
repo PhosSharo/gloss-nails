@@ -84,11 +84,21 @@ final class StorefrontProductMapper
     }
 
     /**
-     * @param  array<int, string>|null  $paths
+     * @param  array<int, string>|string|null  $paths
      * @return list<string>
      */
-    public static function imageUrls(?array $paths): array
+    public static function imageUrls(array|string|null $paths): array
     {
+        if (is_string($paths)) {
+            $trimmed = trim($paths);
+            if ($trimmed === '') {
+                return [];
+            }
+
+            $decoded = json_decode($trimmed, true);
+            $paths = is_array($decoded) ? $decoded : [$trimmed];
+        }
+
         if ($paths === null || $paths === []) {
             return [];
         }

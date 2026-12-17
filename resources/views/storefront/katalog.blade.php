@@ -2,14 +2,6 @@
     $catalog = $productsJson ?? [];
     $waDigits = preg_replace('/\D/', '', (string) ($settings->whatsapp_number ?? ''));
     $waGeneral = $waDigits ? 'https://wa.me/'.$waDigits.'?text='.urlencode('Halo Gloss Nails, saya mau tanya ukuran dan ketersediaan produk.') : '#';
-    $navLinks = [
-        ['label' => 'Beranda', 'href' => url('/')],
-        ['label' => 'Koleksi', 'href' => url('/').'#koleksi'],
-        ['label' => 'Katalog', 'href' => route('storefront.catalog')],
-        ['label' => 'Panduan Ukuran', 'href' => url('/').'#ukuran'],
-        ['label' => 'Isi Kit', 'href' => url('/').'#ukuran-kit'],
-        ['label' => 'Cara Pasang', 'href' => url('/').'#ukuran-pasang'],
-    ];
 @endphp
 
 <x-layouts.storefront
@@ -31,7 +23,9 @@
         class="relative overflow-x-clip"
     >
         @include('storefront.partials.storefront-chrome', [
-            'navLinks' => $navLinks,
+            'navVariant' => 'katalog',
+            'categories' => $categories,
+            'totalProducts' => $totalProducts,
             'waGeneral' => $waGeneral,
             'chatbotEnabled' => (bool) $settings->chatbot_enabled,
         ])

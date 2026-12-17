@@ -7,58 +7,64 @@
 <footer class="storefront-footer">
     <div class="storefront-footer__inner">
         <div class="storefront-footer__band">
-            <div class="storefront-footer__lockup">
-                <p class="storefront-footer__wordmark">{{ $settings->brand_name }}</p>
-                <span class="storefront-footer__lockup-rule" aria-hidden="true"></span>
-                <div class="storefront-footer__lockup-meta" aria-hidden="true">
-                    <span>Press-on</span>
-                    <span>Studio</span>
+            <div class="storefront-footer__intro">
+                <div class="storefront-footer__lockup">
+                    <p class="storefront-footer__wordmark">{{ $settings->brand_name }}</p>
+                    <span class="storefront-footer__lockup-rule" aria-hidden="true"></span>
+                    <div class="storefront-footer__lockup-meta" aria-hidden="true">
+                        <span>Press-on</span>
+                        <span>Studio</span>
+                    </div>
+                </div>
+
+                <div class="storefront-footer__statement">
+                    <p class="storefront-footer__statement-line">Kuku salon di rumah.</p>
+                    <p class="storefront-footer__statement-line">Rapi dalam hitungan menit.</p>
                 </div>
             </div>
 
-            <div class="storefront-footer__statement">
-                <p class="storefront-footer__statement-line">Kuku salon di rumah.</p>
-                <p class="storefront-footer__statement-line">Rapi dalam hitungan menit.</p>
-            </div>
+            <div class="storefront-footer__links-grid">
+                <nav class="storefront-footer__link-col" aria-label="Navigasi situs">
+                    <p class="storefront-footer__col-label">Navigasi</p>
+                    <ul class="storefront-footer__links">
+                        <li><a href="{{ route('storefront.catalog') }}">Katalog</a></li>
+                        <li><a href="{{ $guideBase }}#ukuran">Panduan Ukuran</a></li>
+                        <li><a href="{{ $guideBase }}#ukuran-kit">Isi Kit</a></li>
+                        <li>
+                            @if ($chatbotEnabled ?? false)
+                                <button type="button" class="storefront-footer__link-btn" @click="window.dispatchEvent(new CustomEvent('gloss-open-chatbot'))">
+                                    Tanya AI
+                                </button>
+                            @else
+                                <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer">Tanya via WhatsApp</a>
+                            @endif
+                        </li>
+                    </ul>
+                </nav>
 
-            <nav class="storefront-footer__link-col" aria-label="Navigasi situs">
-                <ul class="storefront-footer__links">
-                    <li><a href="{{ route('storefront.catalog') }}">Katalog</a></li>
-                    <li><a href="{{ $guideBase }}#ukuran">Panduan Ukuran</a></li>
-                    <li><a href="{{ $guideBase }}#ukuran-kit">Isi Kit</a></li>
-                    <li>
-                        @if ($chatbotEnabled ?? false)
-                            <button type="button" class="storefront-footer__link-btn" @click="window.dispatchEvent(new CustomEvent('gloss-open-chatbot'))">
-                                Tanya AI
-                            </button>
-                        @else
-                            <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer">Tanya via WhatsApp</a>
+                <div class="storefront-footer__link-col">
+                    <p class="storefront-footer__col-label">Toko &amp; sosial</p>
+                    <ul class="storefront-footer__links">
+                        @if ($settings->shopee_store_url)
+                            <li>
+                                <a href="{{ $settings->shopee_store_url }}" target="_blank" rel="noopener noreferrer">Shopee</a>
+                            </li>
                         @endif
-                    </li>
-                </ul>
-            </nav>
-
-            <div class="storefront-footer__link-col">
-                <ul class="storefront-footer__links">
-                    @if ($settings->shopee_store_url)
+                        @if ($settings->instagram_url)
+                            <li>
+                                <a href="{{ $settings->instagram_url }}" target="_blank" rel="noopener noreferrer">Instagram</a>
+                            </li>
+                        @endif
+                        @if ($settings->tiktok_url)
+                            <li>
+                                <a href="{{ $settings->tiktok_url }}" target="_blank" rel="noopener noreferrer">TikTok</a>
+                            </li>
+                        @endif
                         <li>
-                            <a href="{{ $settings->shopee_store_url }}" target="_blank" rel="noopener noreferrer">Shopee</a>
+                            <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
                         </li>
-                    @endif
-                    @if ($settings->instagram_url)
-                        <li>
-                            <a href="{{ $settings->instagram_url }}" target="_blank" rel="noopener noreferrer">Instagram</a>
-                        </li>
-                    @endif
-                    @if ($settings->tiktok_url)
-                        <li>
-                            <a href="{{ $settings->tiktok_url }}" target="_blank" rel="noopener noreferrer">TikTok</a>
-                        </li>
-                    @endif
-                    <li>
-                        <a href="{{ $waGeneral }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                    </li>
-                </ul>
+                    </ul>
+                </div>
             </div>
         </div>
 

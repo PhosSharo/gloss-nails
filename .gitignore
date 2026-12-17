@@ -31,4 +31,4 @@ Thumbs.db
 .claude
 .claudeignore
 CLAUDE.md
-reference
+reference/database/database.sqlite

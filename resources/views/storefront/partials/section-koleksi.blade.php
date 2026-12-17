@@ -1,3 +1,7 @@
+@php
+    $totalProducts = $totalProducts ?? 0;
+@endphp
+
 <section id="koleksi" class="koleksi-section section-koleksi reveal-section scroll-mt-28" aria-labelledby="koleksi-judul">
     <div class="koleksi-section__head">
         <div class="koleksi-section__titles">
@@ -33,5 +37,15 @@
                 @include('storefront.partials.koleksi-card')
             </div>
         </template>
+        <div class="koleksi-rail__slide koleksi-rail__slide--gateway">
+            <a href="{{ route('storefront.catalog') }}" class="koleksi-gateway">
+                <div class="koleksi-gateway__frame">
+                    <p class="koleksi-gateway__kicker">Katalog Lengkap</p>
+                    <p class="koleksi-gateway__title">Lihat semua desain.</p>
+                    <p class="koleksi-gateway__count tabular-price">{{ $totalProducts }} desain</p>
+                    <x-icons.arrow-up-right class="koleksi-gateway__icon" width="18" height="18" />
+                </div>
+            </a>
+        </div>
     </div>
 </section>
