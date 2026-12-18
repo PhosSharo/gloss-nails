@@ -20,7 +20,7 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.5"/></svg>
         </button>
         <a href="{{ route('admin.products.index') }}" class="admin-mobile-bar__title">
-            <span class="admin-sidebar__serif">Gloss Nails</span>
+            <x-brand-logo alt="Gloss Nails" variant="dark" class="h-7 w-auto object-contain md:h-8" />
             <span class="admin-sidebar__tag">ADMIN</span>
         </a>
     </header>

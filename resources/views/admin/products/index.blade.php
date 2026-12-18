@@ -150,16 +150,25 @@
                 @if ($categoryDistribution->isEmpty())
                     <p class="admin-panel__muted">Belum ada kategori.</p>
                 @else
-                    <ul class="admin-chart" role="list">
+                    <ul class="admin-cat-dist" role="list">
                         @foreach ($categoryDistribution as $category)
                             @php
-                                $pct = round(($category->products_count / $chartMax) * 100);
+                                $pct = $categoryTotal > 0
+                                    ? round(($category->products_count / $categoryTotal) * 100)
+                                    : 0;
                             @endphp
-                            <li>
-                                <a href="{{ route('admin.products.index', ['kategori' => $category->id]) }}" class="admin-chart__item" title="{{ $category->name }}">
-                                    <span class="admin-chart__bar" style="height: {{ max(8, $pct) }}%"></span>
-                                    <span class="admin-chart__label tabular-nums">{{ $category->products_count }}</span>
-                                    <span class="admin-chart__name">{{ $category->name }}</span>
+                            <li class="admin-cat-dist__row">
+                                <a
+                                    href="{{ route('admin.products.index', ['kategori' => $category->id]) }}"
+                                    class="admin-cat-dist__link"
+                                >
+                                    <span class="admin-cat-dist__head">
+                                        <span class="admin-cat-dist__name">{{ $category->name }}</span>
+                                        <span class="admin-cat-dist__count tabular-nums">{{ $category->products_count }}</span>
+                                    </span>
+                                    <span class="admin-cat-dist__track" aria-hidden="true">
+                                        <span class="admin-cat-dist__fill" style="--dist-pct: {{ $pct }}%"></span>
+                                    </span>
                                 </a>
                             </li>
                         @endforeach

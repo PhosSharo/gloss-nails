@@ -27,11 +27,23 @@ final class StorefrontAssets
         return $path === self::LEGACY_HERO;
     }
 
-    public static function category(string $slug): string
+    public static function logoLight(): string
     {
-        $safe = preg_replace('/[^a-z0-9-]/', '', $slug) ?: 'nude-natural';
+        return self::publicAssetUrl('images/logo/logo-light.webp');
+    }
 
-        return asset(self::BASE."/categories/{$safe}.webp");
+    public static function logoDark(): string
+    {
+        return self::publicAssetUrl('images/logo/logo-dark.webp');
+    }
+
+    public static function publicAssetUrl(string $path): string
+    {
+        $normalized = str_replace('\\', '/', trim($path));
+        $segments = explode('/', $normalized);
+        $encoded = implode('/', array_map(rawurlencode(...), $segments));
+
+        return asset($encoded);
     }
 
     /**
@@ -39,13 +51,13 @@ final class StorefrontAssets
      */
     public static function productGallery(string $slug): array
     {
-        $safe = preg_replace('/[^a-z0-9-]/', '', $slug) ?: 'rose-milk-nude';
+        $safe = preg_replace('/[^a-z0-9-]/', '', $slug) ?: 'merah-delima-elegan';
         $urls = [];
 
         foreach (['-1.webp', '-2.webp'] as $suffix) {
             $path = self::BASE."/products/{$safe}{$suffix}";
             if (is_file(public_path($path))) {
-                $urls[] = asset($path);
+                $urls[] = self::publicAssetUrl($path);
             }
         }
 
@@ -54,6 +66,6 @@ final class StorefrontAssets
 
     public static function isPublicPath(string $path): bool
     {
-        return str_starts_with($path, self::BASE.'/');
+        return str_starts_with($path, 'images/');
     }
 }

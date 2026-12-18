@@ -73,7 +73,7 @@ final class StorefrontProductMapper
         }
 
         if ($storagePath && StorefrontAssets::isPublicPath($storagePath)) {
-            return asset($storagePath);
+            return StorefrontAssets::publicAssetUrl($storagePath);
         }
 
         if ($storagePath && Storage::disk(config('filesystems.default'))->exists($storagePath)) {
@@ -111,7 +111,7 @@ final class StorefrontProductMapper
 
             if (StorefrontAssets::isPublicPath($path)) {
                 if (is_file(public_path($path))) {
-                    $urls[] = asset($path);
+                    $urls[] = StorefrontAssets::publicAssetUrl($path);
                 }
 
                 continue;

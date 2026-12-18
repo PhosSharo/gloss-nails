@@ -35,7 +35,9 @@
             @endif
         </div>
 
-        <a href="{{ url('/') }}" class="editorial-wordmark">{{ $settings->brand_name }}</a>
+        <a href="{{ url('/') }}" class="editorial-wordmark editorial-wordmark--logo" aria-label="{{ $settings->brand_name }}">
+            <x-brand-logo :alt="$settings->brand_name" variant="light" class="h-8 w-auto object-contain md:h-10" />
+        </a>
 
         <div class="editorial-actions">
             @if ($chatbotEnabled ?? false)

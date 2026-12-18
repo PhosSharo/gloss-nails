@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\SiteSettingController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
@@ -28,5 +29,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('kategori', [CategoryController::class, 'store'])->name('categories.store');
         Route::put('kategori/{category}', [CategoryController::class, 'update'])->name('categories.update');
         Route::delete('kategori/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+
+        Route::get('pengaturan', [SiteSettingController::class, 'edit'])->name('settings.edit');
+        Route::match(['put', 'post'], 'pengaturan', [SiteSettingController::class, 'update'])->name('settings.update');
     });
 });

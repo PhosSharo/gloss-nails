@@ -9,7 +9,7 @@
         <div class="storefront-footer__band">
             <div class="storefront-footer__intro">
                 <div class="storefront-footer__lockup">
-                    <p class="storefront-footer__wordmark">{{ $settings->brand_name }}</p>
+                    <x-brand-logo :alt="$settings->brand_name" variant="light" class="h-8 w-auto object-contain md:h-10" />
                     <span class="storefront-footer__lockup-rule" aria-hidden="true"></span>
                     <div class="storefront-footer__lockup-meta" aria-hidden="true">
                         <span>Press-on</span>
@@ -25,7 +25,7 @@
 
             <div class="storefront-footer__links-grid">
                 <nav class="storefront-footer__link-col" aria-label="Navigasi situs">
-                    <p class="storefront-footer__col-label">Navigasi</p>
+                    <p class="storefront-footer__col-label">Jelajahi</p>
                     <ul class="storefront-footer__links">
                         <li><a href="{{ route('storefront.catalog') }}">Katalog</a></li>
                         <li><a href="{{ $guideBase }}#ukuran">Panduan Ukuran</a></li>
@@ -43,7 +43,7 @@
                 </nav>
 
                 <div class="storefront-footer__link-col">
-                    <p class="storefront-footer__col-label">Toko &amp; sosial</p>
+                    <p class="storefront-footer__col-label">Hubungi Kami</p>
                     <ul class="storefront-footer__links">
                         @if ($settings->shopee_store_url)
                             <li>
@@ -68,13 +68,12 @@
             </div>
         </div>
 
-        <div class="storefront-footer__rule" role="separator" aria-hidden="true"></div>
-
         <div class="storefront-footer__micro">
             <p class="storefront-footer__micro-item">&copy; 2026 {{ $settings->brand_name }}</p>
             <p class="storefront-footer__micro-item storefront-footer__micro-center">Handmade. Presisi. Siap pakai.</p>
             <button type="button" class="storefront-footer__micro-item storefront-footer__back-top" @click="scrollToTop()">
-                Kembali ke atas
+                <span>Kembali ke atas</span>
+                <x-icons.arrow-up class="storefront-footer__back-top-icon" width="11" height="11" />
             </button>
         </div>
     </div>

@@ -16,7 +16,7 @@
             @csrf
             <div class="admin-field admin-field--flat">
                 <label for="new_name">Nama Kategori</label>
-                <input id="new_name" name="name" type="text" required placeholder="Contoh: French Tips">
+                <input id="new_name" name="name" type="text" required placeholder="Contoh: Glamor & Pesta">
             </div>
             <div class="admin-field admin-field--flat">
                 <label for="new_sort">Urutan</label>

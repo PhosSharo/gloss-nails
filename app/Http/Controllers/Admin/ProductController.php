@@ -64,7 +64,7 @@ class ProductController extends Controller
             ->orderBy('name')
             ->get();
 
-        $chartMax = max(1, (int) $categoryDistribution->max('products_count'));
+        $categoryTotal = max(1, (int) $categoryDistribution->sum('products_count'));
 
         return view('admin.products.index', [
             'products' => $products,
@@ -84,7 +84,7 @@ class ProductController extends Controller
                 'without_shopee' => $withoutShopeeCount,
             ],
             'categoryDistribution' => $categoryDistribution,
-            'chartMax' => $chartMax,
+            'categoryTotal' => $categoryTotal,
         ]);
     }
 

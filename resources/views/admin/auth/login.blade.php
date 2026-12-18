@@ -13,7 +13,7 @@
     <div class="admin-login-page__canvas">
         <aside class="admin-login-page__aside" aria-hidden="true">
             <p class="admin-login-page__aside-brand">
-                <span class="admin-sidebar__serif">Gloss Nails</span>
+                <x-brand-logo alt="Gloss Nails" variant="dark" class="h-7 w-auto object-contain md:h-8" />
                 <span class="admin-sidebar__tag">ADMIN</span>
             </p>
             <p class="admin-login-page__aside-copy">Manajemen katalog press-on nails — cepat, ringkas, siap toko.</p>

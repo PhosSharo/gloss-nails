@@ -13,6 +13,7 @@
             products: @js($catalog),
             curatedProducts: @js($curated),
             whatsapp: @js($settings->whatsapp_number ?? ''),
+            categoryOrder: @js($categories->pluck('slug')->values()->all()),
         })"
         x-init="headerScrolled = window.scrollY > 24"
         @scroll.window.passive="headerScrolled = window.scrollY > 24"
@@ -87,8 +88,16 @@
                 'curatedJson' => $curated,
                 'totalProducts' => $totalProducts,
             ])
+            @include('storefront.partials.section-style-quiz-strip')
             @include('storefront.partials.section-tagline-strip')
             @include('storefront.partials.section-studio-guide', ['waGeneral' => $waGeneral])
+            @include('storefront.partials.section-faq', [
+                'waGeneral' => $waGeneral,
+                'chatbotEnabled' => (bool) $settings->chatbot_enabled,
+            ])
+            @include('storefront.partials.section-studio-location', [
+                'settings' => $settings,
+            ])
             @include('storefront.partials.section-footer', [
                 'waGeneral' => $waGeneral,
                 'chatbotEnabled' => (bool) $settings->chatbot_enabled,
@@ -96,6 +105,7 @@
         </main>
 
         @include('storefront.partials.product-detail')
+        <x-style-quiz-modal />
 
         @if ($settings->chatbot_enabled)
             <x-chatbot-widget :brand-name="$settings->brand_name" :chat-url="url('/chat')" />

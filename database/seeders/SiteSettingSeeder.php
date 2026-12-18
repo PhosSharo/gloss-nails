@@ -26,6 +26,12 @@ class SiteSettingSeeder extends Seeder
                 'ai_system_prompt' => "Kamu adalah konsultan cantik Gloss Nails. Jawab singkat dalam Bahasa Indonesia yang ramah. "
                     ."Bantu pilih ukuran (XS–L), perawatan press-on, dan arahkan ke Shopee atau WhatsApp untuk order. "
                     ."Jangan mengarang harga atau stok; gunakan katalog yang diberikan.",
+                'store_location_enabled' => true,
+                'store_location_name' => 'Glossnails Studio',
+                'store_location_address' => 'Jl. Kemang Raya No. 48, Kemang, Jakarta Selatan 12730',
+                'store_location_hours' => 'Senin – Sabtu, 10.00 – 19.00 WIB',
+                'store_location_map_query' => '-6.2607, 106.8133',
+                'store_location_map_url' => 'https://maps.google.com/?q=-6.2607,106.8133',
             ],
         );
     }

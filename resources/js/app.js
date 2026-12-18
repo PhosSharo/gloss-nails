@@ -62,6 +62,185 @@ function guideTabFromHash() {
     return null;
 }
 
+export const QUIZ_MOMENT_OPTIONS = [
+    {
+        value: 'office',
+        label: 'Harian & Ngantor',
+        hint: 'Rapi, natural, nyaman seharian',
+        shortLabel: 'Ngantor',
+    },
+    {
+        value: 'hangout',
+        label: 'Hangout & Kafe',
+        hint: 'Cute & foto-friendly',
+        shortLabel: 'Kafe',
+    },
+    {
+        value: 'party',
+        label: 'Kondangan & Pesta',
+        hint: 'Tampil lebih glam',
+        shortLabel: 'Pesta',
+    },
+    {
+        value: 'special',
+        label: 'Acara Spesial',
+        hint: 'Momen yang ingin diingat',
+        shortLabel: 'Spesial',
+    },
+];
+
+const QUIZ_MOMENT_WEIGHTS = {
+    office: { 'earth-tone-hangat': 3, 'manis-feminin': 2 },
+    hangout: { 'manis-feminin': 2, 'pastel-kilau': 2 },
+    party: { 'glamor-pesta': 4 },
+    special: { 'glamor-pesta': 2, 'pastel-kilau': 3 },
+};
+
+const QUIZ_FINISH_META = {
+    glossy: { slugs: {}, minimal: true },
+    shimmer: { slugs: { 'pastel-kilau': 4 } },
+    detail: { slugs: { 'glamor-pesta': 4 }, statement: true },
+    statement: { slugs: { 'glamor-pesta': 4 }, statement: true },
+};
+
+const QUIZ_PERSONA_BY_SLUG = {
+    'glamor-pesta': {
+        title: 'Effortless Glam',
+        note: 'Kilau berani yang tetap rapi dari siang sampai malam.',
+    },
+    'earth-tone-hangat': {
+        title: 'Soft Minimalist',
+        note: 'Earth tone hangat—elegan tanpa berlebihan.',
+    },
+    'manis-feminin': {
+        title: 'Timeless Classic',
+        note: 'Feminin lembut dengan siluet kuku yang selalu cocok.',
+    },
+    'pastel-kilau': {
+        title: 'Bold Muse',
+        note: 'Pastel bermain warna dengan kilau yang bikin orang nanya.',
+    },
+};
+
+const QUIZ_CATEGORY_VIBE = {
+    'glamor-pesta': 'Merah glam & statement pesta',
+    'earth-tone-hangat': 'Cokelat hangat & earthy chic',
+    'manis-feminin': 'Pink lembut & nude manis',
+    'pastel-kilau': 'Pastel dreamy & kilau muted',
+};
+
+function quizPersonaForCategory(slug, name) {
+    if (QUIZ_PERSONA_BY_SLUG[slug]) {
+        return QUIZ_PERSONA_BY_SLUG[slug];
+    }
+
+    const lower = String(name ?? slug ?? '').toLowerCase();
+    if (lower.includes('glam') || lower.includes('pesta')) {
+        return QUIZ_PERSONA_BY_SLUG['glamor-pesta'];
+    }
+    if (lower.includes('earth') || lower.includes('hangat')) {
+        return QUIZ_PERSONA_BY_SLUG['earth-tone-hangat'];
+    }
+    if (lower.includes('manis') || lower.includes('feminin')) {
+        return QUIZ_PERSONA_BY_SLUG['manis-feminin'];
+    }
+    if (lower.includes('pastel') || lower.includes('kilau')) {
+        return QUIZ_PERSONA_BY_SLUG['pastel-kilau'];
+    }
+
+    return {
+        title: name || 'Gaya Kamu',
+        note: 'Nuansa yang selaras dengan jawabanmu.',
+    };
+}
+
+function quizCategoryVibe(slug, name) {
+    return QUIZ_CATEGORY_VIBE[slug] ?? name ?? slug;
+}
+
+function quizScoreCategories(answers, categorySlugs) {
+    const scores = {};
+    for (const slug of categorySlugs) {
+        scores[slug] = 0;
+    }
+
+    const moment = QUIZ_MOMENT_WEIGHTS[answers.moment] ?? {};
+    for (const [slug, weight] of Object.entries(moment)) {
+        if (slug in scores) {
+            scores[slug] += weight;
+        }
+    }
+
+    if (answers.colorCategory && answers.colorCategory in scores) {
+        scores[answers.colorCategory] += 5;
+    }
+
+    const finish = QUIZ_FINISH_META[answers.finish] ?? {};
+    for (const [slug, weight] of Object.entries(finish.slugs ?? {})) {
+        if (slug in scores) {
+            scores[slug] += weight;
+        }
+    }
+
+    return scores;
+}
+
+function quizWinningSlug(scores, categorySlugs) {
+    let best = categorySlugs[0] ?? null;
+    let bestScore = -1;
+
+    for (const slug of categorySlugs) {
+        const value = scores[slug] ?? 0;
+        if (value > bestScore) {
+            bestScore = value;
+            best = slug;
+        }
+    }
+
+    return { slug: best, score: bestScore, scores };
+}
+
+function quizMatchPercent(scores) {
+    const values = Object.values(scores).sort((a, b) => b - a);
+    const top = values[0] ?? 0;
+    const second = values[1] ?? 0;
+    const margin = top - second;
+
+    return Math.min(98, Math.max(84, 82 + margin * 3 + Math.min(top, 4)));
+}
+
+function quizProductScore(product, finish) {
+    let score = 0;
+    const desc = String(product.description ?? '');
+
+    if (product.is_featured) {
+        score += 1;
+    }
+    if (product.badge) {
+        score += 1;
+    }
+
+    if (finish === 'shimmer' && /kilau|glazed|mutiara|shimmer|cat-eye/i.test(desc)) {
+        score += 3;
+    }
+
+    if ((finish === 'statement' || finish === 'detail') && (product.badge || /akses|3D|pita|mutiara|bunga|artistik/i.test(desc))) {
+        score += 3;
+    }
+
+    if (finish === 'glossy' && !product.badge && !/akses|3D|pita|bunga/i.test(desc)) {
+        score += 2;
+    }
+
+    return score;
+}
+
+function quizWhatsAppStyleUrl(number, personaTitle, productName) {
+    const digits = String(number ?? '').replace(/\D/g, '');
+    const text = `Halo Gloss Nails, hasil tes gaya saya: ${personaTitle}. Saya tertarik ${productName}. Bisa bantu cek ukuran & ketersediaan?`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
 function bindRevealObserver(root) {
     if (prefersReducedMotion()) {
         root.querySelectorAll('.reveal-section').forEach((el) => el.classList.add('is-visible'));
@@ -235,9 +414,17 @@ document.addEventListener('alpine:init', () => {
         koleksiIndex: 0,
         koleksiAtStart: true,
         koleksiAtEnd: false,
+        categoryOrder: config.categoryOrder ?? [],
+        quizOpen: false,
+        quizStep: 1,
+        quizAnswers: {},
+        quizPicking: null,
+        quizAdvancing: false,
 
         formatIdr,
+        quizCategoryVibe,
         sizeRows,
+        quizMomentOptions: QUIZ_MOMENT_OPTIONS,
 
         get categories() {
             const counts = new Map();
@@ -361,6 +548,105 @@ document.addEventListener('alpine:init', () => {
                 return null;
             }
             return `-${percent}%`;
+        },
+
+        get orderedQuizCategories() {
+            const order = this.categoryOrder ?? [];
+            const bySlug = new Map();
+
+            for (const product of this.products) {
+                const slug = product.category_slug;
+                if (!slug || bySlug.has(slug)) {
+                    continue;
+                }
+                bySlug.set(slug, {
+                    slug,
+                    name: product.category_name ?? slug,
+                });
+            }
+
+            const ordered = [];
+            for (const slug of order) {
+                if (bySlug.has(slug)) {
+                    ordered.push(bySlug.get(slug));
+                }
+            }
+
+            for (const cat of bySlug.values()) {
+                if (!ordered.some((row) => row.slug === cat.slug)) {
+                    ordered.push(cat);
+                }
+            }
+
+            return ordered;
+        },
+
+        get quizCategorySlugs() {
+            return this.orderedQuizCategories.map((cat) => cat.slug);
+        },
+
+        get quizResult() {
+            if (this.quizStep < 4) {
+                return null;
+            }
+
+            const slugs = this.quizCategorySlugs;
+            if (slugs.length === 0 || this.products.length === 0) {
+                return null;
+            }
+
+            const scores = quizScoreCategories(this.quizAnswers, slugs);
+            const { slug: winningSlug, scores: allScores } = quizWinningSlug(scores, slugs);
+            const winningCategory = this.orderedQuizCategories.find((cat) => cat.slug === winningSlug);
+            const persona = quizPersonaForCategory(winningSlug, winningCategory?.name);
+
+            const inCategory = this.products.filter((p) => p.category_slug === winningSlug);
+            const pool = inCategory.length > 0 ? inCategory : [...this.products];
+
+            const ranked = [...pool].sort((a, b) => {
+                const diff = quizProductScore(b, this.quizAnswers.finish) - quizProductScore(a, this.quizAnswers.finish);
+                if (diff !== 0) {
+                    return diff;
+                }
+                return String(a.name).localeCompare(String(b.name), 'id');
+            });
+
+            const primary = ranked[0] ?? null;
+            const runners = ranked.slice(1, 3);
+
+            return {
+                winningSlug,
+                winningCategory,
+                persona,
+                matchPercent: quizMatchPercent(allScores),
+                primary,
+                runners,
+            };
+        },
+
+        get quizProgress() {
+            if (this.quizStep >= 4) {
+                return 100;
+            }
+
+            return Math.round((this.quizStep / 3) * 100);
+        },
+
+        get quizStepLabel() {
+            if (this.quizStep >= 4) {
+                return 'HASIL';
+            }
+
+            return `${String(this.quizStep).padStart(2, '0')} / 03`;
+        },
+
+        get quizResultWaUrl() {
+            const result = this.quizResult;
+            if (!result?.primary) {
+                return '#';
+            }
+
+            return quizWhatsAppStyleUrl(this.whatsapp, result.persona.title, result.primary.name);
         },
 
         get koleksiIndicator() {
@@ -498,6 +784,89 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        resetQuiz() {
+            this.quizStep = 1;
+            this.quizAnswers = {};
+            this.quizPicking = null;
+            this.quizAdvancing = false;
+        },
+
+        openQuiz() {
+            this.resetQuiz();
+            this.quizOpen = true;
+            document.body.classList.add('overflow-hidden');
+        },
+
+        openQuizFromStripMoment(value) {
+            if (this.quizAdvancing) {
+                return;
+            }
+            this.resetQuiz();
+            this.quizOpen = true;
+            document.body.classList.add('overflow-hidden');
+            this.quizAnswers = { moment: value };
+            this.quizStep = 2;
+        },
+
+        closeQuiz() {
+            this.quizOpen = false;
+            this.resetQuiz();
+            if (!this.detailOpen && !this.navOpen) {
+                document.body.classList.remove('overflow-hidden');
+            }
+        },
+
+        quizBack() {
+            if (this.quizAdvancing || this.quizStep <= 1) {
+                return;
+            }
+            this.quizStep -= 1;
+            this.quizPicking = null;
+        },
+
+        pickQuizMoment(value) {
+            this.commitQuizAnswer('moment', value);
+        },
+
+        pickQuizColor(slug) {
+            this.commitQuizAnswer('colorCategory', slug);
+        },
+
+        pickQuizFinish(value) {
+            this.commitQuizAnswer('finish', value);
+        },
+
+        commitQuizAnswer(field, value) {
+            if (this.quizAdvancing || this.quizStep > 3) {
+                return;
+            }
+
+            this.quizPicking = value;
+            this.quizAnswers = { ...this.quizAnswers, [field]: value };
+            this.quizAdvancing = true;
+
+            const delay = prefersReducedMotion() ? 0 : 260;
+            window.setTimeout(() => {
+                if (this.quizStep >= 3) {
+                    this.quizStep = 4;
+                } else {
+                    this.quizStep += 1;
+                }
+                this.quizPicking = null;
+                this.quizAdvancing = false;
+            }, delay);
+        },
+
+        retryQuiz() {
+            this.resetQuiz();
+        },
+
+        openDetailFromQuiz(product) {
+            this.quizOpen = false;
+            this.resetQuiz();
+            this.openDetail(product);
+        },
+
         openDetail(product) {
             this.detailProduct = product;
             this.detailSize = 'M';
@@ -511,7 +880,9 @@ document.addEventListener('alpine:init', () => {
             this.detailOpen = false;
             this.detailProduct = null;
             Alpine.store('glossUi').productDetailOpen = false;
-            document.body.classList.remove('overflow-hidden');
+            if (!this.quizOpen && !this.navOpen) {
+                document.body.classList.remove('overflow-hidden');
+            }
         },
 
         selectDetailImage(index) {
@@ -583,7 +954,9 @@ document.addEventListener('alpine:init', () => {
                 if (event.key !== 'Escape') {
                     return;
                 }
-                if (this.detailOpen) {
+                if (this.quizOpen) {
+                    this.closeQuiz();
+                } else if (this.detailOpen) {
                     this.closeDetail();
                 } else if (this.navOpen) {
                     this.closeNav();

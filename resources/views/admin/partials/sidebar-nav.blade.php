@@ -2,11 +2,12 @@
     $user = auth()->user();
     $productsActive = request()->routeIs('admin.products.*');
     $categoriesActive = request()->routeIs('admin.categories.*');
+    $settingsActive = request()->routeIs('admin.settings.*');
 @endphp
 
 <div class="admin-sidebar__lockup">
     <a href="{{ route('admin.products.index') }}" class="admin-sidebar__brand">
-        <span class="admin-sidebar__serif">Gloss Nails</span>
+        <x-brand-logo alt="Gloss Nails" variant="dark" class="h-7 w-auto object-contain md:h-8" />
         <span class="admin-sidebar__tag">ADMIN</span>
     </a>
     <p class="admin-sidebar__subtitle">Manajemen Katalog</p>
@@ -27,6 +28,9 @@
     <a href="{{ route('admin.categories.index') }}" @class(['admin-sidebar__link', 'is-active' => $categoriesActive])>
         <span>Kategori</span>
         <span class="admin-sidebar__badge tabular-nums">{{ $adminNavCounts['categories'] ?? 0 }}</span>
+    </a>
+    <a href="{{ route('admin.settings.edit') }}" @class(['admin-sidebar__link', 'is-active' => $settingsActive])>
+        <span>Pengaturan</span>
     </a>
 </nav>
 

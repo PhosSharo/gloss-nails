@@ -5,7 +5,8 @@
         <p class="katalog-page__lede">Filter menurut mood, tap kartu untuk detail ukuran, finish, dan link order.</p>
     </div>
 
-    <div class="katalog-filter" role="tablist" aria-label="Filter kategori">
+    <div class="katalog-filter-row">
+        <div class="katalog-filter" role="tablist" aria-label="Filter kategori">
         <button
             type="button"
             role="tab"
@@ -28,6 +29,11 @@
                 {{ $category->name }}
             </button>
         @endforeach
+        </div>
+        <button type="button" class="style-quiz-primary-cta style-quiz-strip__cta katalog-filter-row__quiz" @click="openQuiz()">
+            <span>Bantu Pilihkan</span>
+            <x-icons.chevron class="gn-icon--sm" direction="right" width="12" height="12" />
+        </button>
     </div>
 
     <ul class="sr-only" aria-hidden="true">

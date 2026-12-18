@@ -10,11 +10,10 @@ class CategorySeeder extends Seeder
     public function run(): void
     {
         $categories = [
-            ['name' => 'Nude & Natural', 'slug' => 'nude-natural', 'sort_order' => 1],
-            ['name' => 'Glitter & Glam', 'slug' => 'glitter-glam', 'sort_order' => 2],
-            ['name' => 'French Tips', 'slug' => 'french-tips', 'sort_order' => 3],
-            ['name' => 'Bold Art', 'slug' => 'bold-art', 'sort_order' => 4],
-            ['name' => 'Bridal & Special', 'slug' => 'bridal-special', 'sort_order' => 5],
+            ['name' => 'Glamor & Pesta', 'slug' => 'glamor-pesta', 'sort_order' => 1],
+            ['name' => 'Earth Tone & Hangat', 'slug' => 'earth-tone-hangat', 'sort_order' => 2],
+            ['name' => 'Manis & Feminin', 'slug' => 'manis-feminin', 'sort_order' => 3],
+            ['name' => 'Pastel & Kilau', 'slug' => 'pastel-kilau', 'sort_order' => 4],
         ];
 
         foreach ($categories as $category) {

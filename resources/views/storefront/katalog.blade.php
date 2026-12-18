@@ -17,6 +17,7 @@
             whatsapp: @js($settings->whatsapp_number ?? ''),
             activeCategory: @js($initialCategory),
             syncCategoryQuery: true,
+            categoryOrder: @js($categories->pluck('slug')->values()->all()),
         })"
         x-init="headerScrolled = window.scrollY > 24"
         @scroll.window.passive="headerScrolled = window.scrollY > 24"
@@ -39,6 +40,7 @@
         </main>
 
         @include('storefront.partials.product-detail')
+        <x-style-quiz-modal />
 
         @if ($settings->chatbot_enabled)
             <x-chatbot-widget :brand-name="$settings->brand_name" :chat-url="url('/chat')" />

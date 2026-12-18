@@ -1,4 +1,4 @@
-﻿<div x-show="detailOpen" x-cloak class="fixed inset-0 z-50" @keydown.escape.window="closeDetail()">
+<div x-show="detailOpen" x-cloak class="fixed inset-0 z-50" @keydown.escape.window="closeDetail()">
     <div
         x-show="detailOpen"
         x-transition:enter="backdrop-enter opacity-0 backdrop-blur-none"
@@ -83,7 +83,7 @@
                                 <p class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pilih ukuran</p>
                                 <div class="mt-2 flex flex-wrap gap-2">
                                     <template x-for="size in ['XS','S','M','L']" :key="size">
-                                        <button type="button" class="press-tactile rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-200" :class="detailSize === size ? 'border-cta bg-cta text-white' : 'border-line bg-canvas text-ink'" @click="detailSize = size" x-text="size"></button>
+                                        <button type="button" class="press-tactile rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-200" :class="detailSize === size ? 'border-cta bg-cta text-ink' : 'border-line bg-canvas text-ink'" @click="detailSize = size" x-text="size"></button>
                                     </template>
                                 </div>
                                 <div class="mt-3 rounded-2xl border border-line bg-canvas/80 p-3">
@@ -104,7 +104,7 @@
 
                 <div class="shrink-0 border-t border-line bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-6">
                     <div class="flex flex-col gap-2 sm:flex-row">
-                        <a :href="detailProduct?.shopee_url ?? '#'" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-cta px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-cta-deep">
+                        <a :href="detailProduct?.shopee_url ?? '#'" target="_blank" rel="noopener noreferrer" class="press-tactile inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-transparent bg-cta px-4 py-3 text-sm font-semibold text-ink transition-colors hover:border-cta-deep/30 hover:bg-cta-deep">
                             <x-icons.shopee class="h-4 w-4" /> Beli di Shopee
                         </a>
                         <template x-if="detailProduct?.tiktok_url">
