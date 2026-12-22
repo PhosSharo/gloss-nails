@@ -30,6 +30,12 @@ class AdminTest extends TestCase
         $this->get('/admin/produk')->assertRedirect('/admin/login');
     }
 
+    public function test_admin_login_form_posts_over_https_behind_a_proxy(): void
+    {
+        $this->get('/admin/login', ['X-Forwarded-Proto' => 'https'])
+            ->assertSee('action="https://', false);
+    }
+
     public function test_admin_login_and_logout(): void
     {
         $user = $this->adminUser();
