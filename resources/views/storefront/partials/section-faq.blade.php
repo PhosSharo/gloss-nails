@@ -19,15 +19,17 @@
     ];
 @endphp
 
-<section id="tanya-jawab" class="faq-section reveal-section scroll-mt-24" aria-labelledby="faq-judul">
+<section id="tanya-jawab" class="faq-section scroll-mt-24" data-reveal="rule" aria-labelledby="faq-judul">
     <div class="faq-section__inner">
         <div class="faq-section__grid">
             <div class="faq-section__intro">
-                <p class="faq-section__eyebrow">
+                <p class="faq-section__eyebrow" data-reveal="fade">
                     Tanya jawab <span class="faq-section__chapter" aria-hidden="true">/ 04</span>
                 </p>
-                <h2 class="faq-section__headline" id="faq-judul">Hal yang sering ditanyakan.</h2>
-                <p class="faq-section__note">
+                <h2 class="faq-section__headline" id="faq-judul" data-reveal="mask">
+                    <span class="reveal-mask"><span class="reveal-mask__inner">Hal yang sering ditanyakan.</span></span>
+                </h2>
+                <p class="faq-section__note" data-reveal="support" data-reveal-delay="75">
                     Masih ada pertanyaan soal ukuran atau custom desain?
                     @if ($chatbotEnabled ?? false)
                         <button
@@ -46,7 +48,8 @@
                 </p>
             </div>
 
-            <div class="faq-accordion" x-data="{ openIndex: null }">
+            <div class="faq-section__sheet" data-reveal="unclip">
+                <div class="faq-accordion" x-data="{ openIndex: null }">
                 @foreach ($faqItems as $index => $item)
                     <div class="faq-item @if ($index > 0) faq-item--divided @endif">
                         <h3 class="faq-item__heading">
@@ -83,6 +86,7 @@
                         </div>
                     </div>
                 @endforeach
+                </div>
             </div>
         </div>
     </div>

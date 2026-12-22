@@ -4,7 +4,7 @@
     $guideBase = $onCatalog ? $home : '';
 @endphp
 
-<footer class="storefront-footer">
+<footer class="storefront-footer" data-reveal="footer">
     <div class="storefront-footer__inner">
         <div class="storefront-footer__band">
             <div class="storefront-footer__intro">

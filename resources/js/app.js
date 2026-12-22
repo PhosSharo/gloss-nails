@@ -241,25 +241,96 @@ function quizWhatsAppStyleUrl(number, personaTitle, productName) {
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
-function bindRevealObserver(root) {
-    if (prefersReducedMotion()) {
-        root.querySelectorAll('.reveal-section').forEach((el) => el.classList.add('is-visible'));
+const REVEAL_MAX_DELAY_MS = 120;
+const observedRevealNodes = new WeakSet();
+let sharedRevealObserver = null;
+
+function applyRevealDelay(el) {
+    const raw = el.getAttribute('data-reveal-delay');
+    if (raw === null) {
         return;
     }
 
-    const observer = new IntersectionObserver(
-        (entries) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isNaN(parsed) || parsed <= 0) {
+        el.style.transitionDelay = '0ms';
+        return;
+    }
+
+    el.style.transitionDelay = `${Math.min(parsed, REVEAL_MAX_DELAY_MS)}ms`;
+}
+
+function markRevealVisible(target) {
+    if (target.hasAttribute('data-reveal')) {
+        target.classList.add('is-revealed');
+        window.setTimeout(() => {
+            target.classList.add('is-reveal-settled');
+        }, 950);
+    }
+    if (target.classList.contains('reveal-section')) {
+        target.classList.add('is-visible');
+    }
+}
+
+function getSharedRevealObserver() {
+    if (sharedRevealObserver) {
+        return sharedRevealObserver;
+    }
+
+    sharedRevealObserver = new IntersectionObserver(
+        (entries, observer) => {
             for (const entry of entries) {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('is-visible');
-                    observer.unobserve(entry.target);
+                if (!entry.isIntersecting) {
+                    continue;
                 }
+
+                markRevealVisible(entry.target);
+                observer.unobserve(entry.target);
             }
         },
-        { rootMargin: '-8% 0px -6% 0px', threshold: 0.12 },
+        {
+            threshold: 0.08,
+            rootMargin: '0px 0px -40px 0px',
+        },
     );
 
-    root.querySelectorAll('.reveal-section').forEach((el) => observer.observe(el));
+    return sharedRevealObserver;
+}
+
+function bindRevealObserver(root = document) {
+    window.__gnRevealReady = true;
+
+    const targets = root.querySelectorAll('[data-reveal], .reveal-section');
+    if (targets.length === 0) {
+        return;
+    }
+
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+        document.documentElement.classList.remove('js-reveal');
+        targets.forEach((el) => markRevealVisible(el));
+        return;
+    }
+
+    document.documentElement.classList.add('js-reveal');
+    const observer = getSharedRevealObserver();
+
+    targets.forEach((el) => {
+        if (observedRevealNodes.has(el)) {
+            return;
+        }
+        observedRevealNodes.add(el);
+
+        if (el.hasAttribute('data-reveal')) {
+            applyRevealDelay(el);
+        }
+
+        if (el.getBoundingClientRect().bottom <= 0) {
+            markRevealVisible(el);
+            return;
+        }
+
+        observer.observe(el);
+    });
 }
 
 
@@ -405,6 +476,8 @@ document.addEventListener('alpine:init', () => {
         navOpen: false,
         navReturnFocus: null,
         headerScrolled: false,
+        activeNavSection: config.activeNavSection ?? 'beranda',
+        navClickLockUntil: 0,
         detailOpen: false,
         detailProduct: null,
         detailSize: 'M',
@@ -513,10 +586,87 @@ document.addEventListener('alpine:init', () => {
         },
 
         scrollToTop() {
+            this.activeNavSection = 'beranda';
+            this.navClickLockUntil = Date.now() + 700;
+            if (window.location.hash) {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
             window.scrollTo({
                 top: 0,
                 behavior: prefersReducedMotion() ? 'auto' : 'smooth',
             });
+        },
+
+        onNavHomeClick(event) {
+            if (window.location.pathname === '/' || window.location.pathname === '') {
+                event.preventDefault();
+                this.scrollToTop();
+            }
+        },
+
+        onNavSectionClick(event, sectionId, guideTab = null) {
+            this.activeNavSection = sectionId;
+            this.navClickLockUntil = Date.now() + 750;
+
+            if (guideTab) {
+                this.onNavGuideLink(event, `#${guideTab === 'ukuran' ? 'ukuran' : `ukuran-${guideTab}`}`);
+                return;
+            }
+
+            const target = document.getElementById(sectionId);
+            if (!target) {
+                return;
+            }
+
+            event.preventDefault();
+            const nextHash = `#${sectionId}`;
+            if (window.location.hash !== nextHash) {
+                history.replaceState(null, '', nextHash);
+            }
+            target.scrollIntoView({
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                block: 'start',
+            });
+        },
+
+        syncActiveNavSection() {
+            if (this.syncCategoryQuery) {
+                this.activeNavSection = 'katalog';
+                return;
+            }
+
+            if (Date.now() < this.navClickLockUntil) {
+                return;
+            }
+
+            const sectionIds = ['lokasi-studio', 'tanya-jawab', 'ukuran'];
+            const triggerLine = Math.min(window.innerHeight * 0.36, 260);
+
+            for (const id of sectionIds) {
+                const el = document.getElementById(id);
+                if (!el) {
+                    continue;
+                }
+                const rect = el.getBoundingClientRect();
+                if (rect.top <= triggerLine && rect.bottom > 120) {
+                    this.activeNavSection = id;
+                    return;
+                }
+            }
+
+            if (
+                window.innerHeight + window.scrollY >=
+                document.documentElement.scrollHeight - 48
+            ) {
+                for (const id of sectionIds) {
+                    if (document.getElementById(id)) {
+                        this.activeNavSection = id;
+                        return;
+                    }
+                }
+            }
+
+            this.activeNavSection = 'beranda';
         },
 
         onNavGuideLink(event, href) {
@@ -532,6 +682,8 @@ document.addEventListener('alpine:init', () => {
             if (!tabFromHash) {
                 return;
             }
+            this.activeNavSection = 'ukuran';
+            this.navClickLockUntil = Date.now() + 750;
             if (String(href).startsWith('#')) {
                 event.preventDefault();
                 this.setGuideTab(tabFromHash);
@@ -933,6 +1085,8 @@ document.addEventListener('alpine:init', () => {
             const initialTab = guideTabFromHash();
             if (initialTab) {
                 this.activeTab = initialTab;
+                this.activeNavSection = 'ukuran';
+                this.navClickLockUntil = Date.now() + 750;
                 this.$nextTick(() => {
                     if (!window.location.hash) {
                         return;
@@ -942,11 +1096,42 @@ document.addEventListener('alpine:init', () => {
                         block: 'start',
                     });
                 });
+            } else if (!this.syncCategoryQuery) {
+                const rawHash = window.location.hash.replace(/^#/, '');
+                if (rawHash === 'tanya-jawab' || rawHash === 'lokasi-studio') {
+                    this.activeNavSection = rawHash;
+                    this.navClickLockUntil = Date.now() + 750;
+                } else {
+                    this.syncActiveNavSection();
+                }
             }
+
+            if (!this.syncCategoryQuery) {
+                let scrollTicking = false;
+                const onScrollOrResize = () => {
+                    if (scrollTicking) {
+                        return;
+                    }
+                    scrollTicking = true;
+                    window.requestAnimationFrame(() => {
+                        scrollTicking = false;
+                        this.syncActiveNavSection();
+                    });
+                };
+                window.addEventListener('scroll', onScrollOrResize, { passive: true });
+                window.addEventListener('resize', onScrollOrResize, { passive: true });
+            }
+
             window.addEventListener('hashchange', () => {
                 const tab = guideTabFromHash();
                 if (tab) {
                     this.activeTab = tab;
+                    this.activeNavSection = 'ukuran';
+                    return;
+                }
+                const rawHash = window.location.hash.replace(/^#/, '');
+                if (rawHash === 'tanya-jawab' || rawHash === 'lokasi-studio') {
+                    this.activeNavSection = rawHash;
                 }
             });
 
@@ -965,6 +1150,12 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => bindRevealObserver(document), { once: true });
+} else {
+    bindRevealObserver(document);
+}
 
 window.Alpine = Alpine;
 Alpine.start();

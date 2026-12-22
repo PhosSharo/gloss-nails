@@ -1,4 +1,4 @@
-<section class="style-quiz-strip reveal-section" aria-labelledby="style-quiz-strip-title">
+<section class="style-quiz-strip section-style-quiz-strip" data-reveal="support" data-reveal-delay="80" aria-labelledby="style-quiz-strip-title">
     <div class="style-quiz-strip__inner">
         <div class="style-quiz-strip__prompt">
             <p class="style-quiz-strip__eyebrow">Tes Gaya · 15 Detik</p>

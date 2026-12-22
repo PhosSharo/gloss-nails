@@ -33,6 +33,8 @@
                             :src="detailImages[detailImage]"
                             :alt="detailProduct?.name ?? ''"
                             class="detail-gallery-photo h-full w-full object-cover"
+                            width="800"
+                            height="1000"
                             :key="detailImage"
                         />
                     </template>
@@ -83,10 +85,10 @@
                                 <p class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pilih ukuran</p>
                                 <div class="mt-2 flex flex-wrap gap-2">
                                     <template x-for="size in ['XS','S','M','L']" :key="size">
-                                        <button type="button" class="press-tactile rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-200" :class="detailSize === size ? 'border-cta bg-cta text-ink' : 'border-line bg-canvas text-ink'" @click="detailSize = size" x-text="size"></button>
+                                        <button type="button" class="press-tactile rounded-full border px-4 py-1.5 text-sm font-medium transition-colors duration-200" :class="detailSize === size ? 'border-sage-deep bg-sage text-sage-forest' : 'border-line bg-canvas text-ink'" @click="detailSize = size" x-text="size"></button>
                                     </template>
                                 </div>
-                                <div class="mt-3 rounded-2xl border border-line bg-canvas/80 p-3">
+                                <div class="mt-3 rounded-2xl border border-sage/50 bg-sage-tint/70 p-3">
                                     <p class="text-xs font-medium text-ink-muted">Lebar kuku (<span x-text="detailSize"></span>) — satuan mm</p>
                                     <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
                                         <template x-for="row in sizeRows(detailSize)" :key="row.finger">
@@ -113,8 +115,8 @@
                             </a>
                         </template>
                     </div>
-                    <a :href="detailWaUrl" target="_blank" rel="noopener noreferrer" class="press-tactile mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-line px-4 py-3 text-sm font-semibold text-ink">
-                        <x-icons.whatsapp class="gn-icon--sm text-[#4caf8f]" width="14" height="14" /> Pesan via WhatsApp
+                    <a :href="detailWaUrl" target="_blank" rel="noopener noreferrer" class="press-tactile mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-sage-deep/40 bg-sage-tint px-4 py-3 text-sm font-semibold text-sage-forest transition-colors hover:bg-sage/60">
+                        <x-icons.whatsapp class="gn-icon--sm text-sage-ink" width="14" height="14" /> Pesan via WhatsApp
                     </a>
                 </div>
             </div>

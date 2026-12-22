@@ -5,6 +5,8 @@
                 :src="productImage(product)"
                 :alt="product.name"
                 class="koleksi-card__img"
+                width="640"
+                height="640"
                 loading="lazy"
                 decoding="async"
             />

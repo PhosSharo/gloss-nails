@@ -1,13 +1,15 @@
-<section id="ukuran" class="studio-guide reveal-section scroll-mt-24" aria-labelledby="studio-guide-judul">
+<section id="ukuran" class="studio-guide scroll-mt-24" aria-labelledby="studio-guide-judul">
     <div class="studio-guide__inner">
         <header class="studio-guide__intro">
-            <p class="studio-guide__eyebrow">
+            <p class="studio-guide__eyebrow" data-reveal="fade">
                 Panduan studio <span class="studio-guide__chapter" aria-hidden="true">/ 03</span>
             </p>
-            <h2 class="studio-guide__headline" id="studio-guide-judul">Ukur sekali, pasang nyaman.</h2>
+            <h2 class="studio-guide__headline" id="studio-guide-judul" data-reveal="mask">
+                <span class="reveal-mask"><span class="reveal-mask__inner">Ukur sekali, pasang nyaman.</span></span>
+            </h2>
         </header>
 
-        <div class="studio-guide__tabs" role="tablist" aria-label="Panduan studio">
+        <div class="studio-guide__tabs" role="tablist" aria-label="Panduan studio" data-reveal="support" data-reveal-delay="65">
             <button
                 type="button"
                 role="tab"
@@ -40,7 +42,7 @@
             </button>
         </div>
 
-        <div class="studio-guide__split">
+        <div class="studio-guide__split" data-reveal="split">
             <div class="studio-guide__media" role="tabpanel">
                 <div class="studio-guide__media-stack" aria-hidden="true">
                     <img

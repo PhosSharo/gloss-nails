@@ -151,4 +151,53 @@ class StorefrontTest extends TestCase
         $catalogQueries = count(DB::getQueryLog());
         $this->assertLessThanOrEqual(2, $catalogQueries, 'Warm katalog request should not reload storefront catalog from SQL');
     }
+
+    public function test_landing_page_renders_editorial_scroll_reveal_without_transforming_marquee_or_overlays(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee("document.documentElement.classList.add('js-reveal')", false);
+        $response->assertSee('id="filosofi-judul" data-reveal="mask"', false);
+        $response->assertSee('class="editorial-statement__aside" data-reveal="support" data-reveal-delay="95"', false);
+        $response->assertSee('id="koleksi-judul" data-reveal="mask"', false);
+        $response->assertSee('data-reveal="rail"', false);
+        $response->assertSee('class="style-quiz-strip section-style-quiz-strip" data-reveal="support" data-reveal-delay="80"', false);
+        $response->assertSee('id="studio-guide-judul" data-reveal="mask"', false);
+        $response->assertSee('class="studio-guide__split" data-reveal="split"', false);
+        $response->assertSee('id="faq-judul" data-reveal="mask"', false);
+        $response->assertSee('class="faq-section__sheet" data-reveal="unclip"', false);
+        $response->assertSee('class="faq-accordion" x-data="{ openIndex: null }"', false);
+        $response->assertSee('class="studio-location__card" data-reveal="split"', false);
+        $response->assertSee('class="studio-location__iframe"', false);
+        $response->assertSee('loading="lazy"', false);
+        $response->assertSee('<footer class="storefront-footer" data-reveal="footer">', false);
+        $response->assertSee('<div class="editorial-tagline-strip" aria-hidden="true">', false);
+    }
+
+    public function test_desktop_navbar_renders_inline_links_and_active_indicator_on_home_and_katalog(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $home = $this->get('/');
+        $home->assertOk();
+        $home->assertSee('class="desktop-nav"', false);
+        $home->assertSee("activeNavSection === 'beranda'", false);
+        $home->assertSee("activeNavSection === 'ukuran'", false);
+        $home->assertSee("activeNavSection === 'tanya-jawab'", false);
+        $home->assertSee("activeNavSection === 'lokasi-studio'", false);
+        $home->assertSee('Beranda', false);
+        $home->assertSee('Katalog', false);
+        $home->assertSee('Panduan', false);
+        $home->assertSee('Tanya Jawab', false);
+        $home->assertSee('Lokasi', false);
+        $home->assertSee('class="btn-sage', false);
+
+        $katalog = $this->get('/katalog');
+        $katalog->assertOk();
+        $katalog->assertSee('class="desktop-nav"', false);
+        $katalog->assertSee('id="gloss-nav-drawer"', false);
+    }
 }

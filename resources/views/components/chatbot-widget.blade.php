@@ -62,7 +62,9 @@
                         <span></span>
                         <span></span>
                     </span>
-                    <span>Mengetik...</span>
+                    <template x-if="typing">
+                        <span>Mengetik…</span>
+                    </template>
                 </div>
             </div>
         </div>
@@ -82,7 +84,8 @@
                     x-model="draft"
                     rows="1"
                     class="chatbot-input"
-                    placeholder="Tanya ukuran, rekomendasi, atau cara order"
+                    placeholder="Tanya ukuran, rekomendasi, atau cara order…"
+                    autocomplete="off"
                     @keydown.enter.prevent="if (!$event.shiftKey) { send(); }"
                 ></textarea>
                 <button

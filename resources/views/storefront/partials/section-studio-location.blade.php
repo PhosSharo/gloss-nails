@@ -13,9 +13,9 @@
 @endphp
 
 @if ((bool) $settings->store_location_enabled)
-    <section id="lokasi-studio" class="studio-location reveal-section scroll-mt-24" aria-labelledby="lokasi-studio-judul">
+    <section id="lokasi-studio" class="studio-location scroll-mt-24" data-reveal="rule" aria-labelledby="lokasi-studio-judul">
         <div class="studio-location__inner">
-            <div class="studio-location__card">
+            <div class="studio-location__card" data-reveal="split">
                 <div class="studio-location__info">
                     <div>
                         <p class="studio-location__eyebrow">

@@ -2,13 +2,15 @@
     $totalProducts = $totalProducts ?? 0;
 @endphp
 
-<section id="koleksi" class="koleksi-section section-koleksi reveal-section scroll-mt-28" aria-labelledby="koleksi-judul">
+<section id="koleksi" class="koleksi-section section-koleksi scroll-mt-28" aria-labelledby="koleksi-judul">
     <div class="koleksi-section__head">
         <div class="koleksi-section__titles">
-            <p class="koleksi-section__eyebrow">Koleksi pilihan <span aria-hidden="true">/ 02</span></p>
-            <h2 class="koleksi-section__heading" id="koleksi-judul">Pilihan favorit harian.</h2>
+            <p class="koleksi-section__eyebrow" data-reveal="fade">Koleksi pilihan <span aria-hidden="true">/ 02</span></p>
+            <h2 class="koleksi-section__heading" id="koleksi-judul" data-reveal="mask">
+                <span class="reveal-mask"><span class="reveal-mask__inner">Pilihan favorit harian.</span></span>
+            </h2>
         </div>
-        <div class="koleksi-section__controls">
+        <div class="koleksi-section__controls" data-reveal="support" data-reveal-delay="65">
             <p class="koleksi-section__indicator tabular-price" x-text="koleksiIndicator" aria-live="polite"></p>
             <div class="koleksi-section__arrows">
                 <button type="button" class="koleksi-arrow" @click="scrollKoleksi(-1)" :disabled="koleksiAtStart" aria-label="Produk sebelumnya">
@@ -29,6 +31,7 @@
 
     <div
         class="koleksi-rail koleksi-rail--landing hide-scrollbar"
+        data-reveal="rail"
         x-ref="koleksiTrack"
         @scroll.passive="syncKoleksiIndicator()"
     >
