@@ -22,11 +22,25 @@ class StorefrontController extends Controller
         $heroImageUrl = StorefrontProductMapper::heroUrl($settings->hero_image);
         $totalProducts = $products->count();
 
+        $matchProducts = collect($curatedJson)
+            ->concat($productsJson)
+            ->unique('id')
+            ->filter(fn (array $item): bool => ! empty($item['images'][0]))
+            ->take(4)
+            ->map(fn (array $item): array => [
+                'id' => (int) $item['id'],
+                'name' => (string) $item['name'],
+                'image_url' => (string) $item['images'][0],
+            ])
+            ->values()
+            ->all();
+
         return view('storefront.index', compact(
             'settings',
             'products',
             'productsJson',
             'curatedJson',
+            'matchProducts',
             'heroImageUrl',
             'totalProducts',
             'categories',

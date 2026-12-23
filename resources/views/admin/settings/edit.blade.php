@@ -172,12 +172,60 @@
                 </div>
             </section>
 
+            @php
+                $activeMode = old('ai_mode', $selectedMode);
+                if (! in_array($activeMode, ['preset_groq', 'preset_gemini', 'custom'], true)) {
+                    $activeMode = $selectedMode;
+                }
+                if ($errors->hasAny(['ai_provider', 'ai_model', 'ai_api_key'])) {
+                    $activeMode = 'custom';
+                }
+
+                $selectedProvider = $activeMode === 'custom'
+                    ? old('ai_provider', $settings->ai_provider ?: 'openai')
+                    : old('ai_provider', 'openai');
+                if (! array_key_exists($selectedProvider, $providers)) {
+                    $selectedProvider = 'openai';
+                }
+                $selectedProviderMeta = $providerMeta[$selectedProvider];
+            @endphp
+
             <section
                 class="admin-panel"
                 aria-labelledby="heading-tanya-ai"
                 x-data="{
+                    mode: @js($activeMode),
                     revealKey: false,
-                    clearSaved: @js((bool) old('clear_ai_api_key', false))
+                    clearSaved: @js((bool) old('clear_ai_api_key', false)),
+                    hasSavedKey: @js($statusSummary['has_api_key']),
+                    provider: @js($selectedProvider),
+                    model: @js((string) old('ai_model', $settings->ai_model ?? '')),
+                    providers: @js($providerMeta),
+                    get currentProvider() {
+                        return this.providers[this.provider] ?? Object.values(this.providers)[0];
+                    },
+                    get usesEnvDefaultKey() {
+                        return (!this.hasSavedKey || this.clearSaved) && Boolean(this.currentProvider?.has_env_key);
+                    },
+                    get keyPlaceholder() {
+                        if (this.hasSavedKey && !this.clearSaved) {
+                            return 'Biarkan kosong untuk mempertahankan kunci tersimpan…';
+                        }
+                        if (this.usesEnvDefaultKey) {
+                            return 'Opsional — default key server sudah aktif untuk ' + (this.currentProvider?.label ?? 'provider ini') + '…';
+                        }
+                        return 'Tempel API key ' + (this.currentProvider?.label ?? 'AI') + '…';
+                    },
+                    onProviderChange() {
+                        const trimmed = this.model.trim();
+                        if (!trimmed) {
+                            return;
+                        }
+                        const defaultModels = Object.values(this.providers).map((item) => item.default_model);
+                        if (defaultModels.includes(trimmed) && trimmed !== this.currentProvider?.default_model) {
+                            this.model = '';
+                        }
+                    }
                 }"
             >
                 <div class="admin-panel__head">
@@ -204,98 +252,230 @@
                         </label>
                     </div>
 
-                    <div class="admin-form-row">
-                        <div class="admin-field">
-                            <label for="ai_provider">Provider AI</label>
-                            <select
-                                id="ai_provider"
-                                name="ai_provider"
-                                required
-                                @if ($errors->has('ai_provider')) aria-invalid="true" aria-describedby="ai_provider_error" @endif
-                            >
-                                @foreach ($providers as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('ai_provider', $settings->ai_provider ?: 'openai') === $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                            @error('ai_provider')
-                                <p id="ai_provider_error" class="admin-field__error">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    <fieldset class="admin-ai-choices">
+                        <legend class="admin-ai-choices__legend">Pilihan Provider AI</legend>
 
-                        <div class="admin-field">
-                            <label for="ai_model">Model AI</label>
-                            <input
-                                id="ai_model"
-                                name="ai_model"
-                                type="text"
-                                autocomplete="off"
-                                spellcheck="false"
-                                value="{{ old('ai_model', $settings->ai_model) }}"
-                                placeholder="gpt-4o-mini / claude-sonnet-4-20250514…"
-                                aria-describedby="ai_model_hint"
-                                @if ($errors->has('ai_model')) aria-invalid="true" @endif
+                        <div class="admin-ai-preset-grid">
+                            <label
+                                for="ai_mode_preset_groq"
+                                class="admin-ai-choice"
+                                :class="{ 'is-selected': mode === 'preset_groq' }"
                             >
-                            <p id="ai_model_hint" class="admin-field__hint">
-                                Kosongkan untuk memakai model default provider (<span translate="no">gpt-4o-mini</span> atau <span translate="no">claude-sonnet-4-20250514</span>).
-                            </p>
-                            @error('ai_model')
-                                <p class="admin-field__error">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="admin-field">
-                        <div class="admin-field__label-row">
-                            <label for="ai_api_key">API Key AI</label>
-                            @if ($statusSummary['has_api_key'])
-                                <span class="admin-key-badge" translate="no">
-                                    Tersimpan: {{ $statusSummary['masked_api_key'] }}
+                                <input
+                                    id="ai_mode_preset_groq"
+                                    type="radio"
+                                    name="ai_mode"
+                                    value="preset_groq"
+                                    class="admin-ai-choice__radio"
+                                    x-model="mode"
+                                    @checked($activeMode === 'preset_groq')
+                                >
+                                <span class="admin-ai-choice__dot" aria-hidden="true"></span>
+                                <span class="admin-ai-choice__body">
+                                    <span class="admin-ai-choice__title">Groq Default</span>
+                                    <span class="admin-ai-choice__model" translate="no">{{ $providerMeta['groq']['default_model'] }}</span>
+                                    @if ($providerMeta['groq']['has_env_key'])
+                                        <span class="admin-key-badge admin-key-badge--server">
+                                            <span class="admin-status-dot admin-status-dot--live" aria-hidden="true"></span>
+                                            <span>Menggunakan default key server</span>
+                                        </span>
+                                    @else
+                                        <span class="admin-ai-choice__meta">Default key server belum diatur</span>
+                                    @endif
                                 </span>
-                            @endif
-                        </div>
+                            </label>
 
-                        <div class="admin-secret-input">
-                            <input
-                                id="ai_api_key"
-                                name="ai_api_key"
-                                :type="revealKey ? 'text' : 'password'"
-                                :disabled="clearSaved"
-                                autocomplete="new-password"
-                                spellcheck="false"
-                                value=""
-                                placeholder="{{ $statusSummary['has_api_key'] ? 'Biarkan kosong untuk mempertahankan kunci tersimpan…' : 'Tempel API key OpenAI atau Anthropic…' }}"
-                                aria-describedby="ai_api_key_hint"
-                                @if ($errors->has('ai_api_key')) aria-invalid="true" @endif
+                            <label
+                                for="ai_mode_preset_gemini"
+                                class="admin-ai-choice"
+                                :class="{ 'is-selected': mode === 'preset_gemini' }"
                             >
-                            <button
-                                type="button"
-                                class="admin-secret-input__toggle"
-                                @click="revealKey = !revealKey"
-                                :aria-pressed="revealKey ? 'true' : 'false'"
-                                :aria-label="revealKey ? 'Sembunyikan API key' : 'Tampilkan API key'"
-                                x-text="revealKey ? 'Sembunyikan' : 'Tampilkan'"
-                            >Tampilkan</button>
+                                <input
+                                    id="ai_mode_preset_gemini"
+                                    type="radio"
+                                    name="ai_mode"
+                                    value="preset_gemini"
+                                    class="admin-ai-choice__radio"
+                                    x-model="mode"
+                                    @checked($activeMode === 'preset_gemini')
+                                >
+                                <span class="admin-ai-choice__dot" aria-hidden="true"></span>
+                                <span class="admin-ai-choice__body">
+                                    <span class="admin-ai-choice__title">Gemini Default</span>
+                                    <span class="admin-ai-choice__model" translate="no">{{ $providerMeta['gemini']['default_model'] }}</span>
+                                    @if ($providerMeta['gemini']['has_env_key'])
+                                        <span class="admin-key-badge admin-key-badge--server">
+                                            <span class="admin-status-dot admin-status-dot--live" aria-hidden="true"></span>
+                                            <span>Menggunakan default key server</span>
+                                        </span>
+                                    @else
+                                        <span class="admin-ai-choice__meta">Default key server belum diatur</span>
+                                    @endif
+                                </span>
+                            </label>
                         </div>
-
-                        <p id="ai_api_key_hint" class="admin-field__hint">
-                            @if ($statusSummary['has_api_key'])
-                                Kunci terenkripsi sudah tersimpan. Biarkan kosong jika tidak ingin menggantinya.
-                            @else
-                                Belum ada API key tersimpan. Tanpa API key, Tanya AI akan mengarahkan pelanggan ke WhatsApp.
-                            @endif
-                        </p>
 
                         @if ($statusSummary['has_api_key'])
-                            <label class="admin-check admin-settings-clear-key">
-                                <input type="checkbox" name="clear_ai_api_key" value="1" x-model="clearSaved">
-                                <span>Hapus API key yang tersimpan saat ini</span>
-                            </label>
+                            <p
+                                class="admin-field__hint"
+                                x-show="mode !== 'custom'"
+                                @if ($activeMode === 'custom') x-cloak @endif
+                            >
+                                Menyimpan preset default akan langsung memakai default key server dan menghapus API key kustom yang tersimpan saat ini.
+                            </p>
                         @endif
 
-                        @error('ai_api_key')
+                        <div
+                            class="admin-ai-custom-box"
+                            :class="{ 'is-selected': mode === 'custom' }"
+                        >
+                            <label for="ai_mode_custom" class="admin-ai-choice admin-ai-choice--custom">
+                                <input
+                                    id="ai_mode_custom"
+                                    type="radio"
+                                    name="ai_mode"
+                                    value="custom"
+                                    class="admin-ai-choice__radio"
+                                    x-model="mode"
+                                    @checked($activeMode === 'custom')
+                                >
+                                <span class="admin-ai-choice__dot" aria-hidden="true"></span>
+                                <span class="admin-ai-choice__body">
+                                    <span class="admin-ai-choice__title">Custom Provider</span>
+                                    <span class="admin-ai-choice__meta">Pilih provider, model, dan API key sendiri (OpenAI, Anthropic, Groq, Google Gemini, xAI Grok).</span>
+                                </span>
+                            </label>
+
+                            <div
+                                class="admin-ai-custom-fields"
+                                x-show="mode === 'custom'"
+                                @if ($activeMode !== 'custom') x-cloak @endif
+                            >
+                                <div class="admin-form-row">
+                                    <div class="admin-field">
+                                        <label for="ai_provider">Provider AI</label>
+                                        <select
+                                            id="ai_provider"
+                                            name="ai_provider"
+                                            x-model="provider"
+                                            :disabled="mode !== 'custom'"
+                                            @change="onProviderChange()"
+                                            @if ($errors->has('ai_provider')) aria-invalid="true" aria-describedby="ai_provider_error" @endif
+                                        >
+                                            @foreach ($providers as $value => $label)
+                                                <option value="{{ $value }}" @selected($selectedProvider === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('ai_provider')
+                                            <p id="ai_provider_error" class="admin-field__error">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <div class="admin-field">
+                                        <label for="ai_model">Model AI</label>
+                                        <input
+                                            id="ai_model"
+                                            name="ai_model"
+                                            type="text"
+                                            autocomplete="off"
+                                            spellcheck="false"
+                                            x-model="model"
+                                            :disabled="mode !== 'custom'"
+                                            value="{{ old('ai_model', $settings->ai_model) }}"
+                                            placeholder="{{ $selectedProviderMeta['default_model'] }}…"
+                                            :placeholder="(currentProvider?.default_model ?? '') + '…'"
+                                            aria-describedby="ai_model_hint"
+                                            @if ($errors->has('ai_model')) aria-invalid="true" @endif
+                                        >
+                                        <p id="ai_model_hint" class="admin-field__hint">
+                                            Kosongkan untuk memakai model default <span x-text="currentProvider?.label">{{ $selectedProviderMeta['label'] }}</span> (<span translate="no" x-text="currentProvider?.default_model">{{ $selectedProviderMeta['default_model'] }}</span>).
+                                        </p>
+                                        @error('ai_model')
+                                            <p class="admin-field__error">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                </div>
+
+                                <div class="admin-field">
+                                    <div class="admin-field__label-row">
+                                        <label for="ai_api_key">API Key AI</label>
+                                        @if ($statusSummary['has_api_key'])
+                                            <span
+                                                class="admin-key-badge"
+                                                translate="no"
+                                                x-show="!clearSaved"
+                                            >
+                                                Tersimpan: {{ $statusSummary['masked_api_key'] }}
+                                            </span>
+                                        @endif
+                                        @if ($hasAnyEnvKey)
+                                            <span
+                                                class="admin-key-badge admin-key-badge--server"
+                                                x-show="usesEnvDefaultKey"
+                                                @if (! $statusSummary['uses_env_default_key']) x-cloak @endif
+                                            >
+                                                <span class="admin-status-dot admin-status-dot--live" aria-hidden="true"></span>
+                                                <span>Menggunakan default key server</span>
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    <div class="admin-secret-input">
+                                        <input
+                                            id="ai_api_key"
+                                            name="ai_api_key"
+                                            :type="revealKey ? 'text' : 'password'"
+                                            :disabled="mode !== 'custom' || clearSaved"
+                                            autocomplete="new-password"
+                                            spellcheck="false"
+                                            value=""
+                                            placeholder="{{ $statusSummary['has_api_key'] ? 'Biarkan kosong untuk mempertahankan kunci tersimpan…' : ($statusSummary['uses_env_default_key'] ? 'Opsional — default key server sudah aktif untuk '.$selectedProviderMeta['label'].'…' : 'Tempel API key '.$selectedProviderMeta['label'].'…') }}"
+                                            :placeholder="keyPlaceholder"
+                                            aria-describedby="ai_api_key_hint"
+                                            @if ($errors->has('ai_api_key')) aria-invalid="true" @endif
+                                        >
+                                        <button
+                                            type="button"
+                                            class="admin-secret-input__toggle"
+                                            @click="revealKey = !revealKey"
+                                            :aria-pressed="revealKey ? 'true' : 'false'"
+                                            :aria-label="revealKey ? 'Sembunyikan API key' : 'Tampilkan API key'"
+                                            x-text="revealKey ? 'Sembunyikan' : 'Tampilkan'"
+                                        >Tampilkan</button>
+                                    </div>
+
+                                    <p id="ai_api_key_hint" class="admin-field__hint">
+                                        @if ($statusSummary['has_api_key'])
+                                            <span x-show="!clearSaved">Kunci terenkripsi sudah tersimpan. Biarkan kosong jika tidak ingin menggantinya.</span>
+                                        @endif
+                                        @if ($hasAnyEnvKey)
+                                            <span x-show="usesEnvDefaultKey" @if (! $statusSummary['uses_env_default_key']) x-cloak @endif>
+                                                Default key server sudah tersedia untuk <span x-text="currentProvider?.label">{{ $selectedProviderMeta['label'] }}</span>. Biarkan kosong untuk langsung pakai, atau tempel API key sendiri untuk menimpanya.
+                                            </span>
+                                        @endif
+                                        <span x-show="(!hasSavedKey || clearSaved) && !usesEnvDefaultKey" @if ($statusSummary['has_api_key'] || $statusSummary['uses_env_default_key']) x-cloak @endif>
+                                            Belum ada API key tersimpan untuk <span x-text="currentProvider?.label">{{ $selectedProviderMeta['label'] }}</span>. Tanpa API key, Tanya AI akan mengarahkan pelanggan ke WhatsApp.
+                                        </span>
+                                    </p>
+
+                                    @if ($statusSummary['has_api_key'])
+                                        <label class="admin-check admin-settings-clear-key">
+                                            <input type="checkbox" name="clear_ai_api_key" value="1" x-model="clearSaved" :disabled="mode !== 'custom'">
+                                            <span>Hapus API key yang tersimpan saat ini</span>
+                                        </label>
+                                    @endif
+
+                                    @error('ai_api_key')
+                                        <p class="admin-field__error">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        @error('ai_mode')
                             <p class="admin-field__error">{{ $message }}</p>
                         @enderror
-                    </div>
+                    </fieldset>
 
                     <div class="admin-field">
                         <label for="ai_system_prompt">Instruksi AI (System Prompt)</label>
@@ -313,6 +493,95 @@
                         @error('ai_system_prompt')
                             <p class="admin-field__error">{{ $message }}</p>
                         @enderror
+                    </div>
+                </div>
+            </section>
+
+            <section class="admin-panel" aria-labelledby="heading-voucher-games">
+                <div class="admin-panel__head">
+                    <h2 id="heading-voucher-games" class="admin-panel__title">Voucher &amp; Mini-Game</h2>
+                </div>
+
+                <div class="admin-settings-fields">
+                    <div class="admin-toggle-row">
+                        <input type="hidden" name="spin_wheel_enabled" value="0">
+                        <label for="spin_wheel_enabled" class="admin-toggle-label">
+                            <input
+                                id="spin_wheel_enabled"
+                                name="spin_wheel_enabled"
+                                type="checkbox"
+                                value="1"
+                                class="admin-toggle-input"
+                                @checked((bool) old('spin_wheel_enabled', $settings->spin_wheel_enabled ?? true))
+                            >
+                            <span class="admin-toggle-box" aria-hidden="true"></span>
+                            <span class="admin-toggle-copy">
+                                <span class="admin-toggle-title">Aktifkan Putar Roda (Spin Wheel)</span>
+                                <span class="admin-toggle-desc">Menampilkan roda voucher digital 6 hadiah berbatas waktu dengan klaim langsung ke WhatsApp.</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="admin-toggle-row">
+                        <input type="hidden" name="match_game_enabled" value="0">
+                        <label for="match_game_enabled" class="admin-toggle-label">
+                            <input
+                                id="match_game_enabled"
+                                name="match_game_enabled"
+                                type="checkbox"
+                                value="1"
+                                class="admin-toggle-input"
+                                @checked((bool) old('match_game_enabled', $settings->match_game_enabled ?? true))
+                            >
+                            <span class="admin-toggle-box" aria-hidden="true"></span>
+                            <span class="admin-toggle-copy">
+                                <span class="admin-toggle-title">Aktifkan Cocokkan Koleksi (Memory Match)</span>
+                                <span class="admin-toggle-desc">Menampilkan permainan mencocokkan 4 pasang foto produk asli dalam 45 detik untuk mendapatkan voucher.</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="admin-form-row">
+                        <div class="admin-field">
+                            <label for="voucher_duration_hours">Durasi Voucher &amp; Jeda Klaim (Jam)</label>
+                            <input
+                                id="voucher_duration_hours"
+                                name="voucher_duration_hours"
+                                type="number"
+                                inputmode="numeric"
+                                min="1"
+                                max="720"
+                                step="1"
+                                value="{{ old('voucher_duration_hours', $settings->voucher_duration_hours ?? 24) }}"
+                                placeholder="24"
+                                aria-describedby="{{ $errors->has('voucher_duration_hours') ? 'voucher_duration_hours_error voucher_duration_hours_hint' : 'voucher_duration_hours_hint' }}"
+                                @if ($errors->has('voucher_duration_hours')) aria-invalid="true" @endif
+                            >
+                            <p id="voucher_duration_hours_hint" class="admin-field__hint">
+                                Masa berlaku kode voucher sekaligus durasi kunci bersama sebelum pengunjung dapat bermain lagi (default <span class="tabular-nums">24</span> jam).
+                            </p>
+                            @error('voucher_duration_hours')
+                                <p id="voucher_duration_hours_error" class="admin-field__error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="admin-field">
+                            <label for="voucher_promo_ends_at">Batas Akhir Promo (Opsional)</label>
+                            <input
+                                id="voucher_promo_ends_at"
+                                name="voucher_promo_ends_at"
+                                type="datetime-local"
+                                value="{{ old('voucher_promo_ends_at', $settings->voucher_promo_ends_at?->format('Y-m-d\TH:i')) }}"
+                                aria-describedby="{{ $errors->has('voucher_promo_ends_at') ? 'voucher_promo_ends_at_error voucher_promo_ends_at_hint' : 'voucher_promo_ends_at_hint' }}"
+                                @if ($errors->has('voucher_promo_ends_at')) aria-invalid="true" @endif
+                            >
+                            <p id="voucher_promo_ends_at_hint" class="admin-field__hint">
+                                Opsional. Jika dikosongkan, timer beranda memakai hitungan mundur bergulir sesuai durasi jam di samping.
+                            </p>
+                            @error('voucher_promo_ends_at')
+                                <p id="voucher_promo_ends_at_error" class="admin-field__error">{{ $message }}</p>
+                            @enderror
+                        </div>
                     </div>
                 </div>
             </section>
@@ -471,11 +740,17 @@
 
                     <li class="admin-status-list__row">
                         <div class="admin-status-list__label">
-                            <span @class(['admin-status-dot', $statusSummary['has_api_key'] ? 'admin-status-dot--live' : 'admin-status-dot--muted']) aria-hidden="true"></span>
+                            <span @class(['admin-status-dot', ($statusSummary['has_api_key'] || $statusSummary['uses_env_default_key']) ? 'admin-status-dot--live' : 'admin-status-dot--muted']) aria-hidden="true"></span>
                             <span>API Key AI</span>
                         </div>
                         <span class="admin-status-list__value" translate="no">
-                            {{ $statusSummary['has_api_key'] ? $statusSummary['masked_api_key'] : 'Belum diisi' }}
+                            @if ($statusSummary['has_api_key'])
+                                {{ $statusSummary['masked_api_key'] }}
+                            @elseif ($statusSummary['uses_env_default_key'])
+                                Default key server
+                            @else
+                                Belum diisi
+                            @endif
                         </span>
                     </li>
 
@@ -496,6 +771,24 @@
                         </div>
                         <span class="admin-status-list__value tabular-nums">
                             {{ $statusSummary['social_count'] }} dari 3 terisi
+                        </span>
+                    </li>
+
+                    <li class="admin-status-list__row">
+                        <div class="admin-status-list__label">
+                            <span @class(['admin-status-dot', $statusSummary['voucher_games_enabled'] ? 'admin-status-dot--live' : 'admin-status-dot--muted']) aria-hidden="true"></span>
+                            <span>Voucher &amp; Mini-Game</span>
+                        </div>
+                        <span class="admin-status-list__value tabular-nums">
+                            @if ($statusSummary['spin_wheel_enabled'] && $statusSummary['match_game_enabled'])
+                                2 aktif · {{ $statusSummary['voucher_duration_hours'] }} jam
+                            @elseif ($statusSummary['spin_wheel_enabled'])
+                                Putar Roda · {{ $statusSummary['voucher_duration_hours'] }} jam
+                            @elseif ($statusSummary['match_game_enabled'])
+                                Cocokkan Koleksi · {{ $statusSummary['voucher_duration_hours'] }} jam
+                            @else
+                                Nonaktif
+                            @endif
                         </span>
                     </li>
 

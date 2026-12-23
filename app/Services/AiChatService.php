@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\SiteSetting;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -13,9 +14,86 @@ class AiChatService
 {
     private const HISTORY_LIMIT = 8;
 
-    private const MAX_OUTPUT_TOKENS = 350;
+    private const MAX_OUTPUT_TOKENS = 1024;
+
+    private const HTTP_CONNECT_TIMEOUT = 5;
 
     private const HTTP_TIMEOUT = 25;
+
+    /** @var array<string, string> */
+    private const PROVIDERS = [
+        'openai' => 'OpenAI',
+        'anthropic' => 'Anthropic',
+        'groq' => 'Groq',
+        'gemini' => 'Google Gemini',
+        'xai' => 'xAI Grok',
+    ];
+
+    /** @var array<string, string> */
+    private const DEFAULT_MODELS = [
+        'openai' => 'gpt-4o-mini',
+        'anthropic' => 'claude-sonnet-4-20250514',
+        'groq' => 'openai/gpt-oss-20b',
+        'gemini' => 'gemini-flash-latest',
+        'xai' => 'grok-4.7',
+    ];
+
+    /** @var array<string, string> */
+    private const OPENAI_COMPATIBLE_ENDPOINTS = [
+        'openai' => 'https://api.openai.com/v1/chat/completions',
+        'groq' => 'https://api.groq.com/openai/v1/chat/completions',
+        'xai' => 'https://api.x.ai/v1/chat/completions',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    public static function providers(): array
+    {
+        return self::PROVIDERS;
+    }
+
+    public static function defaultProvider(): string
+    {
+        $configured = trim((string) config('services.ai.default_provider', 'groq'));
+
+        return array_key_exists($configured, self::PROVIDERS) ? $configured : 'groq';
+    }
+
+    public static function defaultModel(string $provider): string
+    {
+        return self::DEFAULT_MODELS[$provider] ?? self::DEFAULT_MODELS['openai'];
+    }
+
+    public static function envApiKey(string $provider): ?string
+    {
+        if (! array_key_exists($provider, self::PROVIDERS)) {
+            return null;
+        }
+
+        $key = config("services.ai.{$provider}.api_key");
+
+        if (! is_string($key)) {
+            return null;
+        }
+
+        $trimmed = trim($key);
+
+        return $trimmed !== '' ? $trimmed : null;
+    }
+
+    public static function resolveApiKey(SiteSetting $settings, ?string $provider = null): ?string
+    {
+        $saved = trim((string) ($settings->ai_api_key ?? ''));
+
+        if ($saved !== '') {
+            return $saved;
+        }
+
+        $activeProvider = $provider ?: ($settings->ai_provider ?: self::defaultProvider());
+
+        return self::envApiKey($activeProvider);
+    }
 
     /**
      * @param  list<array{role: string, content: string}>  $history
@@ -29,13 +107,16 @@ class AiChatService
             return $this->fallbackResponse($settings, 'disabled');
         }
 
-        $apiKey = $settings->ai_api_key;
+        $provider = $settings->ai_provider ?: self::defaultProvider();
+        $apiKey = self::resolveApiKey($settings, $provider);
+
         if (blank($apiKey)) {
             return $this->fallbackResponse($settings, 'missing_key');
         }
 
-        $provider = $settings->ai_provider ?: 'openai';
-        $model = $settings->ai_model ?: ($provider === 'anthropic' ? 'claude-sonnet-4-20250514' : 'gpt-4o-mini');
+        $model = filled($settings->ai_model)
+            ? trim((string) $settings->ai_model)
+            : self::defaultModel($provider);
 
         $systemPrompt = $this->composeSystemPrompt($settings);
         $messages = $this->normalizeHistory($history);
@@ -43,7 +124,14 @@ class AiChatService
 
         try {
             $reply = match ($provider) {
-                'openai' => $this->callOpenAi($apiKey, $model, $systemPrompt, $messages),
+                'openai', 'groq', 'xai' => $this->callOpenAiCompatible(
+                    self::OPENAI_COMPATIBLE_ENDPOINTS[$provider],
+                    $apiKey,
+                    $model,
+                    $systemPrompt,
+                    $messages,
+                ),
+                'gemini' => $this->callGemini($apiKey, $model, $systemPrompt, $messages),
                 'anthropic' => $this->callAnthropic($apiKey, $model, $systemPrompt, $messages),
                 default => throw new \InvalidArgumentException("Provider tidak dikenal: {$provider}"),
             };
@@ -59,7 +147,13 @@ class AiChatService
                 'fallback' => false,
                 'whatsapp_url' => $this->whatsappUrl($settings),
             ];
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::warning('Tanya AI request failed.', [
+                'provider' => $provider,
+                'model' => $model,
+                'error' => $exception->getMessage(),
+            ]);
+
             return $this->fallbackResponse($settings, 'error');
         }
     }
@@ -166,16 +260,22 @@ class AiChatService
     /**
      * @param  list<array{role: string, content: string}>  $messages
      */
-    protected function callOpenAi(string $apiKey, string $model, string $systemPrompt, array $messages): string
-    {
+    protected function callOpenAiCompatible(
+        string $endpoint,
+        string $apiKey,
+        string $model,
+        string $systemPrompt,
+        array $messages,
+    ): string {
         $payload = [
             ['role' => 'system', 'content' => $systemPrompt],
             ...$messages,
         ];
 
         $response = Http::withToken($apiKey)
+            ->connectTimeout(self::HTTP_CONNECT_TIMEOUT)
             ->timeout(self::HTTP_TIMEOUT)
-            ->post('https://api.openai.com/v1/chat/completions', [
+            ->post($endpoint, [
                 'model' => $model,
                 'max_tokens' => self::MAX_OUTPUT_TOKENS,
                 'temperature' => 0.6,
@@ -192,6 +292,70 @@ class AiChatService
     /**
      * @param  list<array{role: string, content: string}>  $messages
      */
+    protected function callGemini(string $apiKey, string $model, string $systemPrompt, array $messages): string
+    {
+        $normalizedModel = str_starts_with($model, 'models/')
+            ? Str::after($model, 'models/')
+            : $model;
+
+        $endpoint = sprintf(
+            'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+            rawurlencode($normalizedModel),
+        );
+
+        $contents = array_map(
+            static fn (array $turn): array => [
+                'role' => $turn['role'] === 'assistant' ? 'model' : 'user',
+                'parts' => [
+                    ['text' => $turn['content']],
+                ],
+            ],
+            $messages,
+        );
+
+        $response = Http::withHeaders([
+            'x-goog-api-key' => $apiKey,
+            'content-type' => 'application/json',
+        ])
+            ->connectTimeout(self::HTTP_CONNECT_TIMEOUT)
+            ->timeout(self::HTTP_TIMEOUT)
+            ->post($endpoint, [
+                'system_instruction' => [
+                    'parts' => [
+                        ['text' => $systemPrompt],
+                    ],
+                ],
+                'contents' => $contents,
+                'generationConfig' => [
+                    'maxOutputTokens' => self::MAX_OUTPUT_TOKENS,
+                    'temperature' => 0.6,
+                ],
+            ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException($response->body());
+        }
+
+        $parts = $response->json('candidates.0.content.parts', []);
+        if (is_array($parts)) {
+            $texts = [];
+            foreach ($parts as $part) {
+                if (is_array($part) && ! ($part['thought'] ?? false) && isset($part['text'])) {
+                    $texts[] = (string) $part['text'];
+                }
+            }
+
+            if ($texts !== []) {
+                return implode("\n", $texts);
+            }
+        }
+
+        return (string) $response->json('candidates.0.content.parts.0.text', '');
+    }
+
+    /**
+     * @param  list<array{role: string, content: string}>  $messages
+     */
     protected function callAnthropic(string $apiKey, string $model, string $systemPrompt, array $messages): string
     {
         $response = Http::withHeaders([
@@ -199,6 +363,7 @@ class AiChatService
             'anthropic-version' => '2023-06-01',
             'content-type' => 'application/json',
         ])
+            ->connectTimeout(self::HTTP_CONNECT_TIMEOUT)
             ->timeout(self::HTTP_TIMEOUT)
             ->post('https://api.anthropic.com/v1/messages', [
                 'model' => $model,

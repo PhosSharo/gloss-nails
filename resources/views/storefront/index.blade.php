@@ -5,6 +5,9 @@
     $curated = $curatedJson ?? [];
     $waDigits = preg_replace('/\D/', '', (string) ($settings->whatsapp_number ?? ''));
     $waGeneral = $waDigits ? 'https://wa.me/'.$waDigits.'?text='.urlencode('Halo Gloss Nails, saya mau tanya ukuran dan ketersediaan produk.') : '#';
+    $spinWheelEnabled = (bool) ($settings->spin_wheel_enabled ?? true);
+    $matchGameEnabled = (bool) ($settings->match_game_enabled ?? true);
+    $voucherGamesEnabled = $spinWheelEnabled || $matchGameEnabled;
 @endphp
 
 <x-layouts.storefront :settings="$settings" :hero-image-url="$heroImageUrl">
@@ -91,12 +94,21 @@
             @include('storefront.partials.section-style-quiz-strip')
             @include('storefront.partials.section-tagline-strip')
             @include('storefront.partials.section-studio-guide', ['waGeneral' => $waGeneral])
+            @if ($voucherGamesEnabled)
+                @include('storefront.partials.section-voucher-games', [
+                    'settings' => $settings,
+                    'waGeneral' => $waGeneral,
+                    'matchProducts' => $matchProducts ?? [],
+                ])
+            @endif
             @include('storefront.partials.section-faq', [
                 'waGeneral' => $waGeneral,
                 'chatbotEnabled' => (bool) $settings->chatbot_enabled,
+                'chapterNumber' => $voucherGamesEnabled ? '05' : '04',
             ])
             @include('storefront.partials.section-studio-location', [
                 'settings' => $settings,
+                'chapterNumber' => $voucherGamesEnabled ? '06' : '05',
             ])
             @include('storefront.partials.section-footer', [
                 'waGeneral' => $waGeneral,

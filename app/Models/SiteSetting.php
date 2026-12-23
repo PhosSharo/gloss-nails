@@ -29,6 +29,14 @@ class SiteSetting extends Model
         'store_location_hours',
         'store_location_map_query',
         'store_location_map_url',
+        'spin_wheel_enabled',
+        'match_game_enabled',
+        'voucher_duration_hours',
+        'voucher_promo_ends_at',
+    ];
+
+    protected $hidden = [
+        'ai_api_key',
     ];
 
     protected function casts(): array
@@ -36,6 +44,10 @@ class SiteSetting extends Model
         return [
             'chatbot_enabled' => 'boolean',
             'store_location_enabled' => 'boolean',
+            'spin_wheel_enabled' => 'boolean',
+            'match_game_enabled' => 'boolean',
+            'voucher_duration_hours' => 'integer',
+            'voucher_promo_ends_at' => 'datetime',
             'ai_api_key' => 'encrypted',
         ];
     }
@@ -87,13 +99,25 @@ class SiteSetting extends Model
     {
         return [
             'brand_name' => 'Gloss Nails',
+            'chatbot_enabled' => true,
+            'ai_provider' => config('services.ai.default_provider', 'groq'),
+            'ai_model' => null,
             'store_location_enabled' => true,
             'store_location_name' => 'Glossnails Studio',
             'store_location_address' => 'Jl. Kemang Raya No. 48, Kemang, Jakarta Selatan 12730',
             'store_location_hours' => 'Senin – Sabtu, 10.00 – 19.00 WIB',
             'store_location_map_query' => '-6.2607, 106.8133',
             'store_location_map_url' => 'https://maps.google.com/?q=-6.2607,106.8133',
+            'spin_wheel_enabled' => true,
+            'match_game_enabled' => true,
+            'voucher_duration_hours' => 24,
+            'voucher_promo_ends_at' => null,
         ];
+    }
+
+    public function hasVoucherMiniGamesEnabled(): bool
+    {
+        return (bool) $this->spin_wheel_enabled || (bool) $this->match_game_enabled;
     }
 
     public function storeLocationEmbedUrl(): ?string

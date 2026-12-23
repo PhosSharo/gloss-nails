@@ -1,4 +1,5 @@
 @php
+    $chapterNumber = $chapterNumber ?? '04';
     $faqItems = [
         [
             'q' => 'Tahan berapa lama setelah dipasang?',
@@ -24,7 +25,7 @@
         <div class="faq-section__grid">
             <div class="faq-section__intro">
                 <p class="faq-section__eyebrow" data-reveal="fade">
-                    Tanya jawab <span class="faq-section__chapter" aria-hidden="true">/ 04</span>
+                    Tanya jawab <span class="faq-section__chapter" aria-hidden="true">/ {{ $chapterNumber }}</span>
                 </p>
                 <h2 class="faq-section__headline" id="faq-judul" data-reveal="mask">
                     <span class="reveal-mask"><span class="reveal-mask__inner">Hal yang sering ditanyakan.</span></span>

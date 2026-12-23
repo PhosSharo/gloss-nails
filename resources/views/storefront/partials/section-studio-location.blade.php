@@ -1,4 +1,5 @@
 @php
+    $chapterNumber = $chapterNumber ?? '05';
     $studioName = filled($settings->store_location_name)
         ? trim((string) $settings->store_location_name)
         : 'Glossnails Studio';
@@ -19,7 +20,7 @@
                 <div class="studio-location__info">
                     <div>
                         <p class="studio-location__eyebrow">
-                            Lokasi studio <span class="studio-location__chapter" aria-hidden="true">/ 05</span>
+                            Lokasi studio <span class="studio-location__chapter" aria-hidden="true">/ {{ $chapterNumber }}</span>
                         </p>
                         <h2 class="studio-location__headline" id="lokasi-studio-judul">{{ $studioName }}</h2>
 

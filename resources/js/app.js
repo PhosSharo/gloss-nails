@@ -241,6 +241,117 @@ function quizWhatsAppStyleUrl(number, personaTitle, productName) {
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+const VOUCHER_STORAGE_KEY = 'gloss_nails_voucher_v1';
+const LEGACY_SPIN_VOUCHER_STORAGE_KEY = 'gloss_nails_spin_voucher_v1';
+const VOUCHER_WINDOW_STORAGE_KEY = 'gloss_nails_voucher_window_v1';
+const MATCH_DURATION_SECONDS = 45;
+const MATCH_FAST_BONUS_SECONDS = 20;
+const MATCH_MISMATCH_DELAY_MS = 650;
+
+export const SPIN_WHEEL_SEGMENTS = [
+    { index: 0, label: 'Diskon 5%', codePrefix: 'GLOSS5', weight: 30, midDeg: 30 },
+    { index: 1, label: 'Diskon 10%', codePrefix: 'GLOSS10', weight: 18, midDeg: 90 },
+    { index: 2, label: 'Bonus Sticky Tabs', codePrefix: 'GLOSSTAB', weight: 16, midDeg: 150 },
+    { index: 3, label: 'Diskon 15%', codePrefix: 'GLOSS15', weight: 7, midDeg: 210 },
+    { index: 4, label: 'Diskon 5%', codePrefix: 'GLOSS5', weight: 26, midDeg: 270 },
+    { index: 5, label: 'Diskon 20%', codePrefix: 'GLOSS20', weight: 3, midDeg: 330 },
+];
+
+function spinRandomUnit() {
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+        const buffer = new Uint32Array(1);
+        window.crypto.getRandomValues(buffer);
+        return buffer[0] / 4294967296;
+    }
+
+    return Math.random();
+}
+
+export function pickWeightedSpinSegment(segments = SPIN_WHEEL_SEGMENTS) {
+    const totalWeight = segments.reduce((sum, segment) => sum + segment.weight, 0);
+    let roll = spinRandomUnit() * totalWeight;
+
+    for (const segment of segments) {
+        roll -= segment.weight;
+        if (roll < 0) {
+            return segment;
+        }
+    }
+
+    return segments[0];
+}
+
+export function shuffleMatchCards(items) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(spinRandomUnit() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+export function generateVoucherCode(prefix) {
+    const digits = 1000 + Math.floor(spinRandomUnit() * 9000);
+    return `${prefix}-${digits}`;
+}
+
+export function formatCountdownHms(remainingMs) {
+    const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    return [
+        String(hours).padStart(2, '0'),
+        String(minutes).padStart(2, '0'),
+        String(seconds).padStart(2, '0'),
+    ].join(':');
+}
+
+export function formatCountdownMs(totalSeconds) {
+    const safe = Math.max(0, Math.floor(totalSeconds));
+    const minutes = Math.floor(safe / 60);
+    const seconds = safe % 60;
+
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function readStorageJson(key) {
+    try {
+        const raw = window.localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeStorageJson(key, value) {
+    try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+        // Ignore storage quota or private-mode restrictions.
+    }
+}
+
+function removeStorageKey(key) {
+    try {
+        window.localStorage.removeItem(key);
+    } catch {
+        // Ignore storage restrictions.
+    }
+}
+
+export function voucherWhatsAppUrl(number, brandName, reward, code, source = 'wheel') {
+    const digits = String(number ?? '').replace(/\D/g, '');
+    if (!digits) {
+        return '#';
+    }
+    const brand = String(brandName ?? '').trim() || 'Gloss Nails';
+    const gameName = source === 'match' ? 'Cocokkan Koleksi' : 'Putar Roda';
+    const text = `Halo ${brand}, saya mendapatkan voucher ${reward} dengan kode ${code} dari ${gameName} di website. Saya mau checkout pesanan via WhatsApp.`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
 const REVEAL_MAX_DELAY_MS = 120;
 const observedRevealNodes = new WeakSet();
 let sharedRevealObserver = null;
@@ -338,6 +449,749 @@ document.addEventListener('alpine:init', () => {
     Alpine.store('glossUi', {
         productDetailOpen: false,
     });
+
+    Alpine.data('glossVoucherGames', (config = {}) => ({
+        whatsapp: config.whatsapp ?? '',
+        brandName: config.brandName ?? 'Gloss Nails',
+        durationHours: Math.max(1, Number.parseInt(config.durationHours ?? 24, 10) || 24),
+        promoEndsAt: config.promoEndsAt ?? null,
+        spinEnabled: Boolean(config.spinEnabled ?? true),
+        matchEnabled: Boolean(config.matchEnabled ?? true),
+        matchProducts: Array.isArray(config.matchProducts) ? config.matchProducts.slice(0, 4) : [],
+        activeTab: config.spinEnabled === false ? 'match' : 'wheel',
+
+        promoEndMs: null,
+        rollingWindowEndMs: 0,
+        now: Date.now(),
+
+        // Shared voucher state
+        activeVoucher: null,
+        pendingVoucher: null,
+        copied: false,
+        liveAnnouncement: '',
+
+        // Wheel state
+        rotation: 30,
+        wheelAnimated: false,
+        isSpinning: false,
+
+        // Memory Match state
+        matchRoundSeq: 0,
+        matchCards: [],
+        matchStatus: 'idle', // 'idle' | 'playing' | 'timeout' | 'won'
+        matchTimeLeft: MATCH_DURATION_SECONDS,
+        matchMoves: 0,
+        matchPairsFound: 0,
+        matchFlippedIndices: [],
+        matchLocked: false,
+
+        // Timers & listeners
+        tickInterval: null,
+        spinTimeout: null,
+        copyResetTimer: null,
+        matchTimerInterval: null,
+        matchMismatchTimer: null,
+        matchWinTimer: null,
+        storageListener: null,
+
+        get durationMs() {
+            return this.durationHours * 60 * 60 * 1000;
+        },
+
+        get hasWhatsapp() {
+            return String(this.whatsapp ?? '').replace(/\D/g, '').length > 0;
+        },
+
+        get hasMatchProducts() {
+            return this.matchProducts.length > 0;
+        },
+
+        get matchTotalPairs() {
+            return this.matchProducts.length;
+        },
+
+        get isPromoExpired() {
+            return this.promoEndMs !== null && this.promoEndMs <= this.now;
+        },
+
+        get headerCountdown() {
+            if (this.promoEndMs !== null) {
+                return formatCountdownHms(this.promoEndMs - this.now);
+            }
+
+            if (this.activeVoucher) {
+                return formatCountdownHms(this.activeVoucher.expiresAt - this.now);
+            }
+
+            return formatCountdownHms(this.rollingWindowEndMs - this.now);
+        },
+
+        get voucherCountdown() {
+            if (!this.activeVoucher) {
+                return '00:00:00';
+            }
+
+            return formatCountdownHms(this.activeVoucher.expiresAt - this.now);
+        },
+
+        get formattedMatchTimer() {
+            return formatCountdownMs(this.matchTimeLeft);
+        },
+
+        get timerBadgeLabel() {
+            if (this.isPromoExpired && !this.activeVoucher) {
+                return 'Promo berakhir';
+            }
+
+            if (this.activeVoucher) {
+                return 'Berlaku';
+            }
+
+            return this.promoEndMs !== null ? 'Berakhir' : 'Sisa waktu';
+        },
+
+        get activeHeadline() {
+            if (this.activeTab === 'match') {
+                const pairs = this.matchTotalPairs || 4;
+                return `Cocokkan ${pairs} pasang koleksi dalam ${MATCH_DURATION_SECONDS} detik.`;
+            }
+
+            return 'Putar roda, klaim potongan khusus.';
+        },
+
+        get activeLede() {
+            if (this.activeTab === 'match') {
+                return 'Temukan seluruh pasangan foto koleksi sebelum waktu habis. Selesaikan dalam 20 detik untuk Diskon 15%.';
+            }
+
+            return 'Putar satu kali untuk mendapatkan kode voucher digital yang langsung berlaku untuk pemesanan via WhatsApp.';
+        },
+
+        get activeVoucherSourceLabel() {
+            if (!this.activeVoucher) {
+                return 'Voucher aktif';
+            }
+
+            return this.activeVoucher.source === 'match'
+                ? 'Voucher aktif · Cocokkan Koleksi'
+                : 'Voucher aktif · Putar Roda';
+        },
+
+        get spinButtonLabel() {
+            if (this.isSpinning) {
+                return 'MEMUTAR…';
+            }
+
+            if (this.isPromoExpired) {
+                return 'PROMO BERAKHIR';
+            }
+
+            return 'PUTAR RODA';
+        },
+
+        get matchButtonLabel() {
+            if (this.isPromoExpired) {
+                return 'PROMO BERAKHIR';
+            }
+
+            if (this.matchStatus === 'playing') {
+                return `BERMAIN · ${this.formattedMatchTimer}`;
+            }
+
+            if (this.matchStatus === 'timeout') {
+                return 'COBA LAGI';
+            }
+
+            return 'MULAI PERMAINAN';
+        },
+
+        get wheelFootnoteText() {
+            if (this.isPromoExpired) {
+                return 'Periode promo voucher ini telah berakhir. Nantikan penawaran berikutnya.';
+            }
+
+            return `1× klaim per sesi · Berlaku ${this.durationHours} jam untuk checkout WhatsApp.`;
+        },
+
+        get matchFootnoteText() {
+            if (this.isPromoExpired) {
+                return 'Periode promo voucher ini telah berakhir. Nantikan penawaran berikutnya.';
+            }
+
+            if (this.matchStatus === 'playing') {
+                return 'Ketuk dua kartu untuk membuka pasangan koleksi yang sama.';
+            }
+
+            return `Selesai ≤ ${MATCH_FAST_BONUS_SECONDS} detik: Diskon 15% · Selesai ≤ ${MATCH_DURATION_SECONDS} detik: Diskon 10%.`;
+        },
+
+        get wheelStageCaption() {
+            if (this.isSpinning) {
+                return 'Menentukan voucher digital Anda…';
+            }
+
+            if (this.activeVoucher) {
+                if (this.activeVoucher.source === 'match') {
+                    return 'Voucher aktif sudah diklaim lewat Cocokkan Koleksi';
+                }
+
+                return `Terpilih: ${this.activeVoucher.reward} · Klaim langsung via WhatsApp`;
+            }
+
+            return '6 hadiah digital · Klaim langsung via WhatsApp';
+        },
+
+        get matchStageCaption() {
+            if (this.activeVoucher) {
+                if (this.activeVoucher.source === 'match') {
+                    return `Semua pasangan cocok · ${this.activeVoucher.reward} siap diklaim`;
+                }
+
+                return 'Voucher aktif sudah diklaim lewat Putar Roda';
+            }
+
+            if (this.matchStatus === 'playing') {
+                return `${this.matchPairsFound} dari ${this.matchTotalPairs} pasang cocok · Sisa ${this.formattedMatchTimer}`;
+            }
+
+            if (this.matchStatus === 'timeout') {
+                return 'Waktu habis · Tekan Coba Lagi untuk ronde baru';
+            }
+
+            return `Ketuk kartu atau tekan Mulai Permainan · ${MATCH_DURATION_SECONDS} detik`;
+        },
+
+        get voucherWaUrl() {
+            if (!this.activeVoucher) {
+                return '#';
+            }
+
+            return voucherWhatsAppUrl(
+                this.whatsapp,
+                this.brandName,
+                this.activeVoucher.reward,
+                this.activeVoucher.code,
+                this.activeVoucher.source,
+            );
+        },
+
+        init() {
+            this.now = Date.now();
+            this.activeTab = this.spinEnabled ? 'wheel' : 'match';
+
+            if (this.promoEndsAt) {
+                const parsed = Date.parse(this.promoEndsAt);
+                if (Number.isFinite(parsed)) {
+                    this.promoEndMs = parsed;
+                }
+            }
+
+            this.syncRollingWindow();
+            this.prepareMatchDeck(false);
+            this.restoreVoucher();
+
+            this.storageListener = (event) => {
+                if (event.key === VOUCHER_STORAGE_KEY || event.key === LEGACY_SPIN_VOUCHER_STORAGE_KEY) {
+                    this.now = Date.now();
+                    this.restoreVoucher();
+                }
+            };
+            window.addEventListener('storage', this.storageListener);
+
+            this.tickInterval = window.setInterval(() => {
+                this.now = Date.now();
+
+                if (this.activeVoucher && this.activeVoucher.expiresAt <= this.now) {
+                    this.clearStoredVoucher();
+                    this.activeVoucher = null;
+                    this.copied = false;
+                    this.prepareMatchDeck(false);
+                    this.liveAnnouncement = 'Masa berlaku voucher telah habis. Anda dapat bermain kembali.';
+                    this.syncRollingWindow(true);
+                } else if (!this.activeVoucher && this.promoEndMs === null && this.rollingWindowEndMs <= this.now) {
+                    this.syncRollingWindow(true);
+                }
+            }, 1000);
+        },
+
+        destroy() {
+            if (this.tickInterval) {
+                window.clearInterval(this.tickInterval);
+            }
+            if (this.spinTimeout) {
+                window.clearTimeout(this.spinTimeout);
+            }
+            if (this.copyResetTimer) {
+                window.clearTimeout(this.copyResetTimer);
+            }
+            this.clearMatchTimers();
+            if (this.storageListener) {
+                window.removeEventListener('storage', this.storageListener);
+            }
+        },
+
+        clearMatchTimers() {
+            if (this.matchTimerInterval) {
+                window.clearInterval(this.matchTimerInterval);
+                this.matchTimerInterval = null;
+            }
+            if (this.matchMismatchTimer) {
+                window.clearTimeout(this.matchMismatchTimer);
+                this.matchMismatchTimer = null;
+            }
+            if (this.matchWinTimer) {
+                window.clearTimeout(this.matchWinTimer);
+                this.matchWinTimer = null;
+            }
+        },
+
+        clearStoredVoucher() {
+            removeStorageKey(VOUCHER_STORAGE_KEY);
+            removeStorageKey(LEGACY_SPIN_VOUCHER_STORAGE_KEY);
+        },
+
+        switchTab(tab) {
+            if (this.isSpinning || tab === this.activeTab) {
+                return;
+            }
+            if (tab === 'wheel' && !this.spinEnabled) {
+                return;
+            }
+            if (tab === 'match' && !this.matchEnabled) {
+                return;
+            }
+
+            if (this.activeTab === 'match' && this.matchStatus === 'playing') {
+                if (this.matchTimerInterval) {
+                    window.clearInterval(this.matchTimerInterval);
+                    this.matchTimerInterval = null;
+                }
+            }
+
+            this.activeTab = tab;
+
+            if (tab === 'match' && this.matchStatus === 'playing' && !this.activeVoucher) {
+                this.startMatchTimer();
+            }
+        },
+
+        syncRollingWindow(forceReset = false) {
+            if (this.promoEndMs !== null) {
+                return;
+            }
+
+            const stored = forceReset ? null : readStorageJson(VOUCHER_WINDOW_STORAGE_KEY);
+            if (
+                stored &&
+                stored.durationHours === this.durationHours &&
+                typeof stored.endsAt === 'number' &&
+                Number.isFinite(stored.endsAt) &&
+                stored.endsAt > this.now
+            ) {
+                this.rollingWindowEndMs = stored.endsAt;
+                return;
+            }
+
+            this.rollingWindowEndMs = this.now + this.durationMs;
+            writeStorageJson(VOUCHER_WINDOW_STORAGE_KEY, {
+                durationHours: this.durationHours,
+                endsAt: this.rollingWindowEndMs,
+            });
+        },
+
+        restoreVoucher() {
+            let saved = readStorageJson(VOUCHER_STORAGE_KEY);
+
+            if (!saved) {
+                const legacy = readStorageJson(LEGACY_SPIN_VOUCHER_STORAGE_KEY);
+                if (legacy && typeof legacy === 'object') {
+                    saved = {
+                        source: 'wheel',
+                        segmentIndex: legacy.segmentIndex,
+                        reward: legacy.reward,
+                        code: legacy.code,
+                        expiresAt: legacy.expiresAt,
+                    };
+                    if (typeof saved.expiresAt === 'number' && saved.expiresAt > this.now) {
+                        writeStorageJson(VOUCHER_STORAGE_KEY, saved);
+                    }
+                    removeStorageKey(LEGACY_SPIN_VOUCHER_STORAGE_KEY);
+                }
+            }
+
+            if (!saved || typeof saved !== 'object') {
+                this.activeVoucher = null;
+                return;
+            }
+
+            const source = saved.source === 'match' ? 'match' : 'wheel';
+            const valid =
+                typeof saved.reward === 'string' &&
+                saved.reward.length > 0 &&
+                typeof saved.code === 'string' &&
+                saved.code.length > 0 &&
+                typeof saved.expiresAt === 'number' &&
+                Number.isFinite(saved.expiresAt);
+
+            if (!valid || saved.expiresAt <= this.now) {
+                this.clearStoredVoucher();
+                this.activeVoucher = null;
+                return;
+            }
+
+            this.clearMatchTimers();
+            this.activeVoucher = {
+                source,
+                reward: saved.reward,
+                code: saved.code,
+                expiresAt: saved.expiresAt,
+                segmentIndex: saved.segmentIndex,
+            };
+
+            if (source === 'wheel') {
+                const segment = SPIN_WHEEL_SEGMENTS[saved.segmentIndex];
+                if (segment) {
+                    this.wheelAnimated = false;
+                    this.rotation = (360 - segment.midDeg) % 360;
+                }
+                if (this.spinEnabled) {
+                    this.activeTab = 'wheel';
+                }
+            } else if (source === 'match') {
+                this.matchStatus = 'won';
+                this.matchLocked = true;
+                this.matchPairsFound = this.matchTotalPairs;
+                this.matchCards = this.matchCards.map((card) => ({
+                    ...card,
+                    flipped: true,
+                    matched: true,
+                }));
+                if (this.matchEnabled) {
+                    this.activeTab = 'match';
+                }
+            }
+        },
+
+        // --- Game 1: Putar Roda (SVG Spin Wheel) ---
+
+        spin() {
+            if (!this.spinEnabled || this.isSpinning || this.activeVoucher || this.isPromoExpired) {
+                return;
+            }
+
+            const segment = pickWeightedSpinSegment(SPIN_WHEEL_SEGMENTS);
+            const now = Date.now();
+            this.now = now;
+
+            const voucher = {
+                source: 'wheel',
+                segmentIndex: segment.index,
+                reward: segment.label,
+                code: generateVoucherCode(segment.codePrefix),
+                expiresAt: now + this.durationMs,
+            };
+
+            writeStorageJson(VOUCHER_STORAGE_KEY, voucher);
+
+            const targetMod = (360 - segment.midDeg) % 360;
+
+            if (prefersReducedMotion()) {
+                this.wheelAnimated = false;
+                this.isSpinning = false;
+                this.rotation = targetMod;
+                this.activeVoucher = voucher;
+                this.pendingVoucher = null;
+                this.liveAnnouncement = `Voucher siap digunakan: ${voucher.reward}, kode ${voucher.code}.`;
+                return;
+            }
+
+            const currentMod = ((this.rotation % 360) + 360) % 360;
+            const deltaMod = (targetMod - currentMod + 360) % 360;
+            const nextRotation = this.rotation + 6 * 360 + deltaMod;
+
+            this.pendingVoucher = voucher;
+            this.isSpinning = true;
+            this.wheelAnimated = true;
+            this.liveAnnouncement = 'Memutar roda voucher…';
+
+            window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                    this.rotation = nextRotation;
+                });
+            });
+
+            if (this.spinTimeout) {
+                window.clearTimeout(this.spinTimeout);
+            }
+            this.spinTimeout = window.setTimeout(() => {
+                this.finishSpin();
+            }, 4350);
+        },
+
+        onWheelTransitionEnd(event) {
+            if (event.target !== event.currentTarget || event.propertyName !== 'transform') {
+                return;
+            }
+
+            this.finishSpin();
+        },
+
+        finishSpin() {
+            if (!this.isSpinning) {
+                return;
+            }
+
+            if (this.spinTimeout) {
+                window.clearTimeout(this.spinTimeout);
+                this.spinTimeout = null;
+            }
+
+            this.isSpinning = false;
+
+            if (this.pendingVoucher) {
+                this.activeVoucher = this.pendingVoucher;
+                this.pendingVoucher = null;
+                this.now = Date.now();
+                this.liveAnnouncement = `Selamat, Anda mendapatkan ${this.activeVoucher.reward} dengan kode ${this.activeVoucher.code}.`;
+            }
+        },
+
+        // --- Game 2: Cocokkan Koleksi (4-Pair Product Photo Memory Match) ---
+
+        prepareMatchDeck(startImmediately = false) {
+            this.clearMatchTimers();
+            this.matchRoundSeq += 1;
+
+            const deck = [];
+            for (const product of this.matchProducts) {
+                for (let copy = 0; copy < 2; copy += 1) {
+                    deck.push({
+                        uid: `${this.matchRoundSeq}-${product.id}-${copy}`,
+                        productId: product.id,
+                        name: product.name,
+                        image_url: product.image_url,
+                        flipped: false,
+                        matched: false,
+                    });
+                }
+            }
+
+            this.matchCards = shuffleMatchCards(deck);
+            this.matchStatus = startImmediately ? 'playing' : 'idle';
+            this.matchTimeLeft = MATCH_DURATION_SECONDS;
+            this.matchMoves = 0;
+            this.matchPairsFound = 0;
+            this.matchFlippedIndices = [];
+            this.matchLocked = false;
+
+            if (startImmediately) {
+                this.startMatchTimer();
+            }
+        },
+
+        startMatchGame() {
+            if (!this.matchEnabled || !this.hasMatchProducts || this.activeVoucher || this.isPromoExpired) {
+                return;
+            }
+
+            this.prepareMatchDeck(true);
+            this.liveAnnouncement = `Permainan Cocokkan Koleksi dimulai. Waktu ${MATCH_DURATION_SECONDS} detik.`;
+        },
+
+        startMatchTimer() {
+            if (this.matchTimerInterval) {
+                window.clearInterval(this.matchTimerInterval);
+            }
+
+            this.matchTimerInterval = window.setInterval(() => {
+                if (this.matchStatus !== 'playing' || this.activeVoucher) {
+                    this.clearMatchTimers();
+                    return;
+                }
+
+                this.matchTimeLeft -= 1;
+
+                if (this.matchTimeLeft <= 0) {
+                    this.matchTimeLeft = 0;
+                    this.handleMatchTimeout();
+                }
+            }, 1000);
+        },
+
+        handleMatchTimeout() {
+            this.clearMatchTimers();
+            this.matchStatus = 'timeout';
+            this.matchLocked = false;
+            this.matchFlippedIndices = [];
+            this.matchCards.forEach((card) => {
+                if (!card.matched) {
+                    card.flipped = false;
+                }
+            });
+            this.liveAnnouncement = 'Waktu habis. Tekan Coba Lagi untuk memulai ronde baru.';
+        },
+
+        isCardRevealed(card) {
+            return Boolean(card.flipped || card.matched);
+        },
+
+        isCardDisabled(card) {
+            if (this.activeVoucher || this.isPromoExpired || !this.hasMatchProducts) {
+                return true;
+            }
+            if (this.matchStatus === 'timeout' || this.matchStatus === 'won') {
+                return true;
+            }
+            if (this.matchLocked || card.flipped || card.matched) {
+                return true;
+            }
+
+            return false;
+        },
+
+        matchCardAriaLabel(card, index) {
+            const number = index + 1;
+            if (card.matched) {
+                return `Kartu ${number}: ${card.name}, sudah cocok`;
+            }
+            if (card.flipped) {
+                return `Kartu ${number}: ${card.name}, terbuka`;
+            }
+
+            return `Buka kartu ${number}`;
+        },
+
+        flipMatchCard(index) {
+            const card = this.matchCards[index];
+            if (!card || this.isCardDisabled(card)) {
+                return;
+            }
+
+            // Tapping the first card starts the round immediately without moving the tapped card.
+            if (this.matchStatus === 'idle') {
+                this.matchStatus = 'playing';
+                this.matchTimeLeft = MATCH_DURATION_SECONDS;
+                this.startMatchTimer();
+                this.liveAnnouncement = `Permainan dimulai. Waktu ${MATCH_DURATION_SECONDS} detik.`;
+            }
+
+            card.flipped = true;
+            this.matchFlippedIndices.push(index);
+
+            if (this.matchFlippedIndices.length < 2) {
+                return;
+            }
+
+            this.matchMoves += 1;
+            const [firstIndex, secondIndex] = this.matchFlippedIndices;
+            const firstCard = this.matchCards[firstIndex];
+            const secondCard = this.matchCards[secondIndex];
+
+            if (!firstCard || !secondCard) {
+                this.matchFlippedIndices = [];
+                return;
+            }
+
+            if (firstCard.productId === secondCard.productId) {
+                firstCard.matched = true;
+                secondCard.matched = true;
+                this.matchFlippedIndices = [];
+                this.matchPairsFound += 1;
+
+                if (this.matchPairsFound >= this.matchTotalPairs) {
+                    this.completeMatchWin();
+                } else {
+                    this.liveAnnouncement = `Cocok: ${firstCard.name}. ${this.matchPairsFound} dari ${this.matchTotalPairs} pasang.`;
+                }
+
+                return;
+            }
+
+            this.matchLocked = true;
+            this.matchMismatchTimer = window.setTimeout(() => {
+                firstCard.flipped = false;
+                secondCard.flipped = false;
+                this.matchFlippedIndices = [];
+                this.matchLocked = false;
+                this.matchMismatchTimer = null;
+            }, MATCH_MISMATCH_DELAY_MS);
+        },
+
+        completeMatchWin() {
+            this.clearMatchTimers();
+            this.matchStatus = 'won';
+            this.matchLocked = true;
+
+            const elapsedSeconds = Math.max(1, MATCH_DURATION_SECONDS - this.matchTimeLeft);
+            const reward = elapsedSeconds <= MATCH_FAST_BONUS_SECONDS ? 'Diskon 15%' : 'Diskon 10%';
+            const now = Date.now();
+            this.now = now;
+
+            const voucher = {
+                source: 'match',
+                reward,
+                code: generateVoucherCode('GLOSSMATCH'),
+                expiresAt: now + this.durationMs,
+            };
+
+            writeStorageJson(VOUCHER_STORAGE_KEY, voucher);
+
+            const revealDelay = prefersReducedMotion() ? 0 : 380;
+            this.matchWinTimer = window.setTimeout(() => {
+                this.activeVoucher = voucher;
+                this.now = Date.now();
+                this.matchWinTimer = null;
+                this.liveAnnouncement = `Selamat! Semua pasangan cocok dalam ${elapsedSeconds} detik. Anda mendapatkan ${voucher.reward} dengan kode ${voucher.code}.`;
+            }, revealDelay);
+        },
+
+        // --- Shared Clipboard Copy ---
+
+        async copyCode() {
+            const code = this.activeVoucher?.code;
+            if (!code) {
+                return;
+            }
+
+            let ok = false;
+
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(code);
+                    ok = true;
+                }
+            } catch {
+                ok = false;
+            }
+
+            if (!ok) {
+                try {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = code;
+                    textarea.setAttribute('readonly', '');
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    ok = document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                } catch {
+                    ok = false;
+                }
+            }
+
+            if (ok) {
+                this.copied = true;
+                this.liveAnnouncement = `Kode voucher ${code} tersalin.`;
+                if (this.copyResetTimer) {
+                    window.clearTimeout(this.copyResetTimer);
+                }
+                this.copyResetTimer = window.setTimeout(() => {
+                    this.copied = false;
+                }, 2200);
+            }
+        },
+    }));
 
     Alpine.data('glossChatbot', (config = {}) => ({
         chatUrl: config.chatUrl ?? '/chat',

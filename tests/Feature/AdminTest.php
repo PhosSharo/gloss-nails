@@ -273,6 +273,8 @@ class AdminTest extends TestCase
                 'shopee_store_url' => 'not-a-url',
                 'ai_provider' => 'unknown-provider',
                 'store_location_map_url' => 'not-a-maps-url',
+                'voucher_duration_hours' => 0,
+                'voucher_promo_ends_at' => 'bukan-tanggal-valid',
             ])
             ->assertRedirect('/admin/pengaturan')
             ->assertSessionHasErrors([
@@ -281,6 +283,8 @@ class AdminTest extends TestCase
                 'shopee_store_url',
                 'ai_provider',
                 'store_location_map_url',
+                'voucher_duration_hours',
+                'voucher_promo_ends_at',
             ]);
     }
 
@@ -332,5 +336,195 @@ class AdminTest extends TestCase
             ->assertOk()
             ->assertDontSee('id="lokasi-studio"', false)
             ->assertDontSee('Glossnails Atelier Senopati', false);
+    }
+
+    public function test_admin_can_update_and_toggle_voucher_mini_game_settings(): void
+    {
+        $user = $this->adminUser();
+        $this->actingAs($user);
+
+        // Warm storefront and settings cache
+        $this->get('/')->assertOk()->assertSee('id="voucher-spesial"', false);
+
+        $editPage = $this->get('/admin/pengaturan');
+        $editPage->assertOk();
+        $editPage->assertSee('Voucher &amp; Mini-Game', false);
+        $editPage->assertSee('name="spin_wheel_enabled"', false);
+        $editPage->assertSee('name="match_game_enabled"', false);
+        $editPage->assertSee('name="voucher_duration_hours"', false);
+        $editPage->assertSee('name="voucher_promo_ends_at"', false);
+
+        $this->put('/admin/pengaturan', [
+            'brand_name' => 'Gloss Nails',
+            'ai_provider' => 'openai',
+            'spin_wheel_enabled' => '1',
+            'match_game_enabled' => '1',
+            'voucher_duration_hours' => '48',
+            'voucher_promo_ends_at' => '2026-12-31T23:59',
+        ])->assertRedirect('/admin/pengaturan');
+
+        $fresh = SiteSetting::current()->fresh();
+        $this->assertNotNull($fresh);
+        $this->assertTrue($fresh->spin_wheel_enabled);
+        $this->assertTrue($fresh->match_game_enabled);
+        $this->assertSame(48, $fresh->voucher_duration_hours);
+        $this->assertSame('2026-12-31 23:59', $fresh->voucher_promo_ends_at?->format('Y-m-d H:i'));
+
+        $home = $this->get('/');
+        $home->assertOk();
+        $home->assertSee('id="voucher-spesial"', false);
+        $home->assertSee('48:00:00', false);
+        $home->assertSee('2026-12-31T23:59:00+00:00', false);
+        $home->assertSee('role="tablist" aria-label="Pilih permainan voucher"', false);
+        $home->assertSee('<span class="voucher-game__chapter" aria-hidden="true">/ 04</span>', false);
+        $home->assertSee('<span class="faq-section__chapter" aria-hidden="true">/ 05</span>', false);
+        $home->assertSee('<span class="studio-location__chapter" aria-hidden="true">/ 06</span>', false);
+
+        // Toggle only Cocokkan Koleksi on
+        $this->put('/admin/pengaturan', [
+            'brand_name' => 'Gloss Nails',
+            'ai_provider' => 'openai',
+            'spin_wheel_enabled' => '0',
+            'match_game_enabled' => '1',
+            'voucher_duration_hours' => '12',
+            'voucher_promo_ends_at' => '',
+        ])->assertRedirect('/admin/pengaturan');
+
+        $fresh->refresh();
+        $this->assertFalse($fresh->spin_wheel_enabled);
+        $this->assertTrue($fresh->match_game_enabled);
+        $this->assertSame(12, $fresh->voucher_duration_hours);
+        $this->assertNull($fresh->voucher_promo_ends_at);
+
+        $matchOnlyHome = $this->get('/');
+        $matchOnlyHome->assertOk();
+        $matchOnlyHome->assertSee('id="voucher-spesial"', false);
+        $matchOnlyHome->assertDontSee('role="tablist" aria-label="Pilih permainan voucher"', false);
+        $matchOnlyHome->assertSee('id="voucher-panel-match"', false);
+        $matchOnlyHome->assertDontSee('id="voucher-panel-wheel"', false);
+        $matchOnlyHome->assertSee('12:00:00', false);
+
+        // Disable both mini-games and ensure section hides & chapters shift sequentially
+        $this->put('/admin/pengaturan', [
+            'brand_name' => 'Gloss Nails',
+            'ai_provider' => 'openai',
+            'spin_wheel_enabled' => '0',
+            'match_game_enabled' => '0',
+            'voucher_duration_hours' => '24',
+            'voucher_promo_ends_at' => '',
+        ])->assertRedirect('/admin/pengaturan');
+
+        $fresh->refresh();
+        $this->assertFalse($fresh->spin_wheel_enabled);
+        $this->assertFalse($fresh->match_game_enabled);
+        $this->assertSame(24, $fresh->voucher_duration_hours);
+
+        $homeDisabled = $this->get('/');
+        $homeDisabled->assertOk();
+        $homeDisabled->assertDontSee('id="voucher-spesial"', false);
+        $homeDisabled->assertDontSee('Putar roda, klaim potongan khusus.', false);
+        $homeDisabled->assertSee('<span class="faq-section__chapter" aria-hidden="true">/ 04</span>', false);
+        $homeDisabled->assertSee('<span class="studio-location__chapter" aria-hidden="true">/ 05</span>', false);
+    }
+
+    public function test_admin_can_save_groq_gemini_and_xai_providers_and_sees_server_default_key_badge(): void
+    {
+        config()->set('services.ai.default_provider', 'groq');
+        config()->set('services.ai.groq.api_key', 'gsk-server-default-secret');
+        config()->set('services.ai.gemini.api_key', 'AQ.server-default-secret');
+
+        $user = $this->adminUser();
+        $this->actingAs($user);
+
+        // Fresh install seeder defaults to configured default provider (groq) and chatbot enabled
+        $seeded = SiteSetting::current();
+        $this->assertTrue($seeded->chatbot_enabled);
+        $this->assertSame('groq', $seeded->ai_provider);
+        $this->assertNull($seeded->ai_model);
+        $this->assertNull($seeded->ai_api_key);
+
+        $editPage = $this->get('/admin/pengaturan');
+        $editPage->assertOk();
+        $editPage->assertSee('Groq Default', false);
+        $editPage->assertSee('Gemini Default', false);
+        $editPage->assertSee('Custom Provider', false);
+        $editPage->assertSee('value="preset_groq"', false);
+        $editPage->assertSee('value="preset_gemini"', false);
+        $editPage->assertSee('value="custom"', false);
+        $editPage->assertSee("mode: 'preset_groq'", false);
+        $editPage->assertSee("provider: 'openai'", false);
+        $editPage->assertSee('placeholder="gpt-4o-mini…"', false);
+        $editPage->assertSee('OpenAI', false);
+        $editPage->assertSee('Anthropic', false);
+        $editPage->assertSee('Groq', false);
+        $editPage->assertSee('Google Gemini', false);
+        $editPage->assertSee('xAI Grok', false);
+        $editPage->assertSee('Menggunakan default key server', false);
+        $editPage->assertSee('Default key server', false);
+        $editPage->assertSee('Groq · openai/gpt-oss-20b', false);
+        $editPage->assertDontSee('gsk-server-default-secret', false);
+        $editPage->assertDontSee('AQ.server-default-secret', false);
+
+        // Seed a stale custom config (like old openai + grok-4.3 + saved key), then click Groq Default preset
+        $seeded->forceFill([
+            'ai_provider' => 'openai',
+            'ai_model' => 'grok-4.3',
+            'ai_api_key' => 'gsk-stale-custom-key',
+        ])->save();
+
+        $this->put('/admin/pengaturan', [
+            'brand_name' => 'Gloss Nails',
+            'chatbot_enabled' => '1',
+            'ai_mode' => 'preset_groq',
+        ])
+            ->assertRedirect('/admin/pengaturan')
+            ->assertSessionHas('status');
+
+        $fresh = SiteSetting::current()->fresh();
+        $this->assertNotNull($fresh);
+        $this->assertSame('groq', $fresh->ai_provider);
+        $this->assertNull($fresh->ai_model);
+        $this->assertNull($fresh->ai_api_key);
+
+        // Click Gemini Default preset without re-pasting keys
+        $this->put('/admin/pengaturan', [
+            'brand_name' => 'Gloss Nails',
+            'chatbot_enabled' => '1',
+            'ai_mode' => 'preset_gemini',
+        ])
+            ->assertRedirect('/admin/pengaturan')
+            ->assertSessionHas('status');
+
+        $fresh->refresh();
+        $this->assertSame('gemini', $fresh->ai_provider);
+        $this->assertNull($fresh->ai_model);
+        $this->assertNull($fresh->ai_api_key);
+
+        $geminiPage = $this->get('/admin/pengaturan');
+        $geminiPage->assertOk();
+        $geminiPage->assertSee('Google Gemini · gemini-flash-latest', false);
+        $geminiPage->assertSee('Menggunakan default key server', false);
+        $geminiPage->assertSee('Default key server', false);
+
+        // Switch to Custom Provider with xAI Grok (no env default key configured)
+        $this->put('/admin/pengaturan', [
+            'brand_name' => 'Gloss Nails',
+            'chatbot_enabled' => '1',
+            'ai_mode' => 'custom',
+            'ai_provider' => 'xai',
+            'ai_model' => '',
+            'ai_api_key' => '',
+        ])
+            ->assertRedirect('/admin/pengaturan')
+            ->assertSessionHas('status');
+
+        $fresh->refresh();
+        $this->assertSame('xai', $fresh->ai_provider);
+        $this->assertNull($fresh->ai_model);
+
+        $xaiPage = $this->get('/admin/pengaturan');
+        $xaiPage->assertOk();
+        $xaiPage->assertSee('xAI Grok · grok-4.7', false);
+        $xaiPage->assertSee('Belum diisi', false);
     }
 }

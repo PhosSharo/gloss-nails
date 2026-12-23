@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'ai' => [
+        'default_provider' => env('AI_DEFAULT_PROVIDER', 'groq'),
+        'groq' => [
+            'api_key' => env('AI_DEFAULT_GROQ_API_KEY'),
+        ],
+        'gemini' => [
+            'api_key' => env('AI_DEFAULT_GEMINI_API_KEY'),
+        ],
+    ],
+
 ];

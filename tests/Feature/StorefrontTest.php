@@ -200,4 +200,95 @@ class StorefrontTest extends TestCase
         $katalog->assertSee('class="desktop-nav"', false);
         $katalog->assertSee('id="gloss-nav-drawer"', false);
     }
+
+    public function test_landing_page_renders_voucher_games_tabs_real_product_photos_and_sequential_chapters(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $response = $this->get('/');
+        $response->assertOk();
+
+        $html = $response->getContent();
+        $this->assertIsString($html);
+
+        $guidePos = strpos($html, 'id="ukuran"');
+        $voucherPos = strpos($html, 'id="voucher-spesial"');
+        $faqPos = strpos($html, 'id="tanya-jawab"');
+        $locationPos = strpos($html, 'id="lokasi-studio"');
+
+        $this->assertIsInt($guidePos);
+        $this->assertIsInt($voucherPos);
+        $this->assertIsInt($faqPos);
+        $this->assertIsInt($locationPos);
+        $this->assertLessThan($voucherPos, $guidePos);
+        $this->assertLessThan($faqPos, $voucherPos);
+        $this->assertLessThan($locationPos, $faqPos);
+
+        // Both games enabled: tab switcher + both panels + real product image URLs
+        $response->assertSee('role="tablist" aria-label="Pilih permainan voucher"', false);
+        $response->assertSee('PUTAR RODA', false);
+        $response->assertSee('COCOKKAN KOLEKSI', false);
+        $response->assertSee('Putar roda, klaim potongan khusus.', false);
+        $response->assertSee('MULAI PERMAINAN', false);
+        $response->assertSee('SALIN KODE', false);
+        $response->assertSee('CO VIA WHATSAPP', false);
+        $response->assertSee('glossVoucherGames(', false);
+        $response->assertSee('class="voucher-game__card" data-reveal="split"', false);
+        $response->assertSee('id="voucher-panel-wheel"', false);
+        $response->assertSee('id="voucher-panel-match"', false);
+        $response->assertSee('images/logo/logo-dark.webp', false);
+        $response->assertSee('matchProducts:', false);
+        $response->assertSee('Merah%20Delima%20Elegan.webp', false);
+        $response->assertSee('<span class="voucher-game__chapter" aria-hidden="true">/ 04</span>', false);
+        $response->assertSee('<span class="faq-section__chapter" aria-hidden="true">/ 05</span>', false);
+        $response->assertSee('<span class="studio-location__chapter" aria-hidden="true">/ 06</span>', false);
+
+        // Verify matchProducts passed to view contains 4 active products with real image URLs
+        $matchProducts = $response->viewData('matchProducts');
+        $this->assertIsArray($matchProducts);
+        $this->assertCount(4, $matchProducts);
+        foreach ($matchProducts as $item) {
+            $this->assertArrayHasKey('id', $item);
+            $this->assertArrayHasKey('name', $item);
+            $this->assertArrayHasKey('image_url', $item);
+            $this->assertStringContainsString('/images/product/', $item['image_url']);
+        }
+
+        // Only Putar Roda enabled: hide tab switcher, keep wheel panel & chapter 04/05/06
+        $settings = SiteSetting::current();
+        $settings->update(['spin_wheel_enabled' => true, 'match_game_enabled' => false]);
+
+        $wheelOnly = $this->get('/');
+        $wheelOnly->assertOk();
+        $wheelOnly->assertSee('id="voucher-spesial"', false);
+        $wheelOnly->assertDontSee('role="tablist" aria-label="Pilih permainan voucher"', false);
+        $wheelOnly->assertSee('id="voucher-panel-wheel"', false);
+        $wheelOnly->assertDontSee('id="voucher-panel-match"', false);
+        $wheelOnly->assertSee('<span class="voucher-game__chapter" aria-hidden="true">/ 04</span>', false);
+        $wheelOnly->assertSee('<span class="faq-section__chapter" aria-hidden="true">/ 05</span>', false);
+        $wheelOnly->assertSee('<span class="studio-location__chapter" aria-hidden="true">/ 06</span>', false);
+
+        // Only Cocokkan Koleksi enabled: hide tab switcher, render match panel & chapter 04/05/06
+        $settings->update(['spin_wheel_enabled' => false, 'match_game_enabled' => true]);
+
+        $matchOnly = $this->get('/');
+        $matchOnly->assertOk();
+        $matchOnly->assertSee('id="voucher-spesial"', false);
+        $matchOnly->assertDontSee('role="tablist" aria-label="Pilih permainan voucher"', false);
+        $matchOnly->assertDontSee('id="voucher-panel-wheel"', false);
+        $matchOnly->assertSee('id="voucher-panel-match"', false);
+        $matchOnly->assertSee('Cocokkan 4 pasang koleksi dalam 45 detik.', false);
+        $matchOnly->assertSee('<span class="voucher-game__chapter" aria-hidden="true">/ 04</span>', false);
+        $matchOnly->assertSee('<span class="faq-section__chapter" aria-hidden="true">/ 05</span>', false);
+        $matchOnly->assertSee('<span class="studio-location__chapter" aria-hidden="true">/ 06</span>', false);
+
+        // Both games disabled: hide section completely and shift FAQ/Location chapters to 04/05
+        $settings->update(['spin_wheel_enabled' => false, 'match_game_enabled' => false]);
+
+        $disabledResponse = $this->get('/');
+        $disabledResponse->assertOk();
+        $disabledResponse->assertDontSee('id="voucher-spesial"', false);
+        $disabledResponse->assertSee('<span class="faq-section__chapter" aria-hidden="true">/ 04</span>', false);
+        $disabledResponse->assertSee('<span class="studio-location__chapter" aria-hidden="true">/ 05</span>', false);
+    }
 }
