@@ -875,7 +875,7 @@ document.addEventListener('alpine:init', () => {
         // --- Game 1: Putar Roda (SVG Spin Wheel) ---
 
         spin() {
-            if (!this.spinEnabled || this.isSpinning || this.activeVoucher || this.isPromoExpired) {
+            if (!this.spinEnabled || this.activeTab !== 'wheel' || this.isSpinning || this.activeVoucher || this.isPromoExpired) {
                 return;
             }
 
@@ -990,7 +990,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         startMatchGame() {
-            if (!this.matchEnabled || !this.hasMatchProducts || this.activeVoucher || this.isPromoExpired) {
+            if (!this.matchEnabled || this.activeTab !== 'match' || !this.hasMatchProducts || this.activeVoucher || this.isPromoExpired) {
                 return;
             }
 

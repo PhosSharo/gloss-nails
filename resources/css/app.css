@@ -3337,17 +3337,18 @@ svg.gn-icon--lg {
     gap: 0.45rem;
     min-width: 0;
     min-height: 3rem;
-    padding: 0.75rem 0.75rem;
+    padding: 0.75rem 0.45rem;
     border: 0;
     border-radius: 0;
     background: #f6f2eb;
     color: rgba(24, 21, 22, 0.58);
     font-family: var(--font-sans);
-    font-size: 0.625rem;
+    font-size: 0.5938rem;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     text-align: center;
+    white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -3924,7 +3925,14 @@ svg.gn-icon--lg {
     .match-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 0.65rem;
-        max-width: 34rem;
+        max-width: 36rem;
+    }
+}
+
+@media (min-width: 1280px) {
+    .match-grid {
+        gap: 0.75rem;
+        max-width: 39rem;
     }
 }
 
@@ -4033,7 +4041,7 @@ svg.gn-icon--lg {
     align-items: center;
     justify-content: space-between;
     gap: 0.3rem;
-    padding: 0.26rem 0.38rem;
+    padding: 0.25rem 0.34rem;
     background: rgba(255, 255, 255, 0.94);
     border-top: 1px solid rgba(24, 21, 22, 0.12);
     color: #181516;
@@ -4047,7 +4055,7 @@ svg.gn-icon--lg {
     font-family: var(--font-sans);
     font-size: 0.625rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     line-height: 1.25;
 }
